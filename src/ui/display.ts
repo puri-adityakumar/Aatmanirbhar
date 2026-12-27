@@ -39,7 +39,13 @@ export function display(onChange: () => void) {
     if (!full() && canFill()) {
       try {
         await root.requestFullscreen({ navigationUI: "hide" });
-        engaged = full();
+        engaged = document.fullscreenElement === root;
+        // A player can back out of the rotate prompt while permission is pending.
+        // Leave a manually requested fullscreen menu alone.
+        if (landscape && !inPlay && engaged) {
+          leave();
+          return;
+        }
       } catch {
         /* Use the available viewport in embedded browsers. */
       }
@@ -76,7 +82,8 @@ export function display(onChange: () => void) {
   function leave() {
     inPlay = manual = false;
     release();
-    if (engaged && full()) void document.exitFullscreen().catch(() => {});
+    if (engaged && document.fullscreenElement === root)
+      void document.exitFullscreen().catch(() => {});
     engaged = false;
     sync();
   }

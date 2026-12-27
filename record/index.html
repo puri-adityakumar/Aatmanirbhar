@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081d1c">
+<meta name="robots" content="noindex">
+<title>Aatmanirbhar · Record a playtest</title>
+<link rel="icon" href="mark.svg">
+<style>
+:root {color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#081d1c;color:#fffaf3}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+main{min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 75% 20%,#163f39,transparent 78%);padding:clamp(18px,5vw,52px)}
+article{width:min(100%,32rem)}
+header,.row,aside{display:flex;align-items:center;gap:12px}
+header{font-weight:700;letter-spacing:-.03em}
+h1{font-size:clamp(30px,6vw,44px);letter-spacing:-.05em;line-height:1.1;margin:30px 0 16px}
+p{color:#c5d9d3;margin:14px 0}
+a{color:#9aedd5}
+strong{color:#fffaf3}
+button,.btn{font:inherit;font-weight:650;cursor:pointer;border:0;padding:12px 20px;border-radius:10px;background:#ff774d;color:#102322;display:inline-flex;text-decoration:none;justify-content:center;align-items:center}
+button:disabled{opacity:.62;cursor:progress}
+:focus-visible{outline:3px solid #bcf9e9;outline-offset:4px}
+.row{flex-wrap:wrap;gap:18px;margin:24px 0 10px}
+small{color:#acccc3;font-size:14px}
+#warning{color:#ffce83}
+#capture{position:fixed;inset:0;display:flex;flex-direction:column;background:#000}
+aside{justify-content:space-between;padding:6px 14px;background:#081d1c;font-size:14px}
+aside span {display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+aside span:before{content:"";width:10px;height:10px;background:#ff734a;border-radius:50%}
+aside button{padding:4px 14px;background:#fffaf3;border-radius:6px}
+iframe{width:100%;border:none;flex:1}
+video{display:block;width:100%;max-height:46vh;background:black;border-radius:10px;margin:20px auto}
+#review{width:min(100%,54rem)}
+</style>
+</head>
+<body>
+<main id="landing">
+<article id="intro">
+<header><img src="mark.svg" alt="" width="32" height="32">Aatmanirbhar</header>
+<h1>Record a first play.</h1>
+<p>Ask the player for permission to record and share their attempt. Let them try the game without hints.</p>
+<div id="desktop" hidden>
+<p>Choose <strong>This Tab</strong> when the browser asks. Include tab audio to hear the game. Press <strong>Stop</strong> when you’re done.</p>
+<div class="row"><button id="begin">Record game</button><a href="../">Play without recording</a></div>
+<small>Only this tab. No camera or microphone. The video stays on this device until you share it. Three-minute limit.</small>
+</div>
+<div id="manual" hidden>
+<p>Use your device’s <strong>Screen Recording</strong> control. Hide notifications, turn off the microphone, and open the game before recording. Stop the recording before leaving the game.</p>
+<div class="row"><a class="btn" href="../">Open game</a></div>
+<small>Recording in this page is available in desktop Chrome and Edge. A phone’s screen recorder saves the video on the phone.</small>
+</div>
+<p id="warning" role="alert"></p>
+</article>
+<article id="review" hidden>
+<header><img src="mark.svg" alt="" width="32" height="32">Aatmanirbhar</header>
+<h1>Review your recording.</h1>
+<video id="preview" controls playsinline></video>
+<div class="row"><a class="btn" id="save">Save video</a><a href="./">Start over</a></div>
+<p>Save the video before leaving this page. Check that the player agrees to share it with anyone who has the link.</p>
+</article>
+</main>
+<section id="capture" hidden>
+<aside><span id="time">00:00</span> Aatmanirbhar <button id="end">Stop</button></aside>
+<iframe title="Aatmanirbhar game" id="game" allow="fullscreen;autoplay"></iframe>
+</section>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const media = navigator.mediaDevices;
+let handle = '', rec, stream, timer, url;
+function manual() {
+  el('desktop').hidden = true;
+  el('manual').hidden = false;
+}
+try {
+  if (!media?.getDisplayMedia || !media.setCaptureHandleConfig || !window.MediaRecorder ||
+      !window.MediaStreamTrack || !('getCaptureHandle' in MediaStreamTrack.prototype)) throw Error();
+  handle = crypto.randomUUID();
+  media.setCaptureHandleConfig({handle,exposeOrigin:true,permittedOrigins:[location.origin]});
+  el('desktop').hidden = false;
+} catch { manual(); }
+function release() {
+  clearInterval(timer);
+  stream?.getTracks().forEach(t=>t.stop());
+  stream = null;
+}
+function reset() {
+  release();
+  el('game').src='about:blank';
+  el('capture').hidden=true;
+  el('landing').hidden=false;
+  el('begin').disabled=false;
+}
+function stop() {
+  if (rec && rec.state!=='inactive') rec.stop();
+  release();
+}
+el('end').onclick=stop;
+window.addEventListener('pagehide',()=>{stop();if(url)URL.revokeObjectURL(url)});
+el('begin').onclick=async ()=>{
+  el('warning').textContent='';
+  el('begin').disabled=true;
+  try {
+    stream = await media.getDisplayMedia({
+      video:{displaySurface:'browser',frameRate:{ideal:30,max:30},width:{ideal:1280,max:1600}},
+      audio:true,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',
+      systemAudio:'exclude',monitorTypeSurfaces:'exclude'
+    });
+    const track=stream.getVideoTracks()[0];
+    const correct=()=>track.getSettings().displaySurface==='browser' && track.getCaptureHandle()?.handle===handle;
+    if(!correct()) {
+      reset();el('warning').textContent='Choose This Tab to record the game. Nothing was recorded.';return;
+    }
+    const mimeType=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+    const parts=[];
+    rec = new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:4500000});
+    rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+    rec.onstop=()=>{
+      reset();
+      if(!parts.length){el('warning').textContent='The video was empty. Try recording a little longer.';return}
+      const type=parts[0].type||rec.mimeType;
+      const blob=new Blob(parts,{type});
+      url=URL.createObjectURL(blob);
+      el('save').href=el('preview').src=url;
+      el('save').download='Aatmanirbhar-playtest.'+(type.startsWith('video/mp4')?'mp4':'webm');
+      el('intro').hidden=true;
+      el('review').hidden=false;
+      el('save').focus();
+    };
+    track.onended=stop;
+    track.addEventListener('capturehandlechange',()=>{if(!correct())stop()});
+    el('game').src='../';
+    el('game').onload=()=>el('game').focus();
+    el('landing').hidden=true;
+    el('capture').hidden=false;
+    rec.start(1000);
+    const start=performance.now(),digits=n=>String(n).padStart(2,'0');
+    timer=setInterval(()=>{
+      const secs=Math.floor((performance.now()-start)/1000);
+      el('time').textContent=digits(Math.floor(secs/60))+':'+digits(secs%60);
+      if(secs>=180)stop();
+    },250);
+  }catch(e){
+    reset();
+    if(e.name==='NotAllowedError'||e.name==='AbortError'){
+      el('warning').textContent='Recording cancelled. You can try again or play without recording.';
+    } else {
+      manual();el('warning').textContent='The browser couldn’t record this tab. Use your device’s screen recorder.';
+    }
+  }
+};
+</script>
+</body></html>

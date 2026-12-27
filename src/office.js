@@ -85,7 +85,7 @@ function buildRoom(scene, kit) {
 }
 
 const v = (...args) => new T.Vector3(...args);
-export async function createOffice(canvas) {
+export async function createOffice(canvas, loaded = (asset) => {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -118,17 +118,23 @@ export async function createOffice(canvas) {
   sun.shadow.normalBias = 0.003;
   sun.shadow.radius = 1.6;
   scene.add(sun, new T.HemisphereLight(0xd1edff, 0xffcc99, 0.73));
-  const kit = await buildDesk(scene, renderer, maps);
+  loaded("renderer");
+  const kit = await buildDesk(scene, renderer, maps, loaded);
+  await yieldToPage();
   const animateRoom = buildRoom(scene, kit);
   scene.environmentIntensity = 0.22;
   const chair = visitorChair(scene, kit),
     kitAED = equipment(scene);
   const shot = framing(camera);
+  loaded("room");
+  await yieldToPage();
   const cast = {};
   for (const who of ["mira", "arun", "player", "medic"]) {
     cast[who] = createActor(who);
     scene.add(cast[who].root);
   }
+  loaded("cast");
+  await yieldToPage();
   const overlay = new T.Scene(),
     eye = new T.PerspectiveCamera(66, 1, 0.006, 1.42);
   const hands = createHands();
@@ -139,6 +145,12 @@ export async function createOffice(canvas) {
   overlay.environment = scene.environment;
   overlay.environmentIntensity = 0.23;
   overlay.add(new T.HemisphereLight(0xd1edff, 0xffcc99, 0.87), key, hands.root);
+  loaded("hands");
+  if (renderer.extensions.has("KHR_parallel_shader_compile")) {
+    await renderer.compileAsync(scene, camera);
+  }
+  loaded("materials");
+  await yieldToPage();
   const size = v();
   let quality = "",
     prevRun,
@@ -311,5 +323,25 @@ export async function createOffice(canvas) {
       return shot.screen(v(patient.x, r.restAt < 0 ? 0.48 : 0.13, patient.z + 0.34));
     return shot.screen(v(patient.x, -0.39, patient.z));
   }
-  return { draw, marker, place: shot.place };
+  // A submitted draw can precede the first visible frame by seconds on a
+  // cold GPU. Poll a fence without blocking input or the logo animation.
+  async function firstFrame() {
+    const gl = renderer.getContext();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
+    try {
+      gl.flush();
+      while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
+        if (gl.isContextLost()) throw new Error("Lost the graphics context during startup");
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
+    } finally {
+      gl.deleteSync(fence);
+    }
+  }
+  return { draw, marker, place: shot.place, firstFrame };
+}
+
+function yieldToPage() {
+  return globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
 }

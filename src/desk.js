@@ -3,7 +3,17 @@ import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // Local axes are metres. The desktop is y=0, the floor is y=-0.75.
-export async function buildDesk(sc, renderer, assets) {
+export async function buildDesk(sc, renderer, assets, loaded = (asset) => {}) {
+  // Start the network work before constructing the smaller desk props.
+  const load = new T.TextureLoader();
+  const textures = Promise.all(
+    ["color", "normal", "arm", "env"].map(async (name) => {
+      const loader = name === "env" ? new HDRLoader() : load;
+      const texture = await loader.loadAsync(assets[name]);
+      loaded(name);
+      return texture;
+    }),
+  );
   function std(color, roughness = 0.7, metalness = 0, opts = {}) {
     return new T.MeshStandardMaterial({
       color,
@@ -506,13 +516,7 @@ export async function buildDesk(sc, renderer, assets) {
     0.00044,
   );
 
-  const load = new T.TextureLoader();
-  const [color, normal, arm, env] = await Promise.all([
-    load.loadAsync(assets.color),
-    load.loadAsync(assets.normal),
-    load.loadAsync(assets.arm),
-    new HDRLoader().loadAsync(assets.env),
-  ]);
+  const [color, normal, arm, env] = await textures;
   color.colorSpace = T.SRGBColorSpace;
   for (const map of [color, normal, arm]) {
     map.wrapS = map.wrapT = T.RepeatWrapping;

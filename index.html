@@ -15,13 +15,81 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Aatmanirbhar · Emergency drills</title>
+    <!-- Keep the first paint independent of the game bundle, fonts and textures. -->
+    <style>
+      html { background: #081d1c; }
+      #boot {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        background: radial-gradient(ellipse at 50% 40%, #153734, #081d1c 74%);
+        color: #fffaf3;
+        font: 700 clamp(24px, 4.6vmin, 38px)/1.2 Manrope, system-ui, sans-serif;
+        letter-spacing: -.045em;
+        transition: opacity 230ms ease-out;
+      }
+      #boot svg { width: clamp(60px, 13vmin, 104px); margin-bottom: .65em; }
+      #boot .pulse { stroke-dasharray: 100; animation: trace 1.9s ease-in-out infinite; }
+      #boot .track {
+        width: min(62vw, 8em);
+        height: 3px;
+        border-radius: 4px;
+        margin-top: 1.2em;
+        background: #ffffff21;
+        overflow: hidden;
+      }
+      #boot .track span {
+        display: block;
+        height: 100%;
+        background: #ff7850;
+        transform: scaleX(var(--loaded, 0));
+        transform-origin: left;
+        transition: transform 180ms ease-out;
+      }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot a { color: #fffaf3; font: 600 16px system-ui; letter-spacing: normal; }
+      @keyframes trace {
+        0% { stroke-dashoffset: 100; }
+        48%, 65% { stroke-dashoffset: 0; }
+        100% { stroke-dashoffset: -100; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot, #boot .pulse, #boot .track span { animation: none; transition: none; }
+      }
+    </style>
+    <script>
+      // Also offer recovery if the entry module itself was unavailable.
+      window.addEventListener("error", function onBootError(event) {
+        if (!(event.target instanceof HTMLScriptElement)) return;
+        const boot = document.getElementById("boot");
+        if (boot) {
+          boot.querySelector(".track").hidden = true;
+          boot.querySelector("a").hidden = false;
+        }
+      }, true);
+    </script>
   </head>
   <body>
-    <div id="stage">
+    <div id="boot">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path fill="#ff693f" d="M0 16C0 7 7 0 16 0h24v24c0 9-7 16-16 16H0z"/>
+        <g stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+          <path opacity=".32" d="M6 21h7l4-11 6 20 4-11h7"/>
+          <path class="pulse" pathLength="100" d="M6 21h7l4-11 6 20 4-11h7"/>
+        </g>
+      </svg>
+      <span>Aatmanirbhar</span>
+      <div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span></span></div>
+      <a href="" hidden>Retry</a>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
+    <div id="stage" inert>
       <canvas id="world" aria-hidden="true"></canvas>
       <div id="app"></div>
     </div>
-    <noscript>Enable JavaScript to play Aatmanirbhar.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

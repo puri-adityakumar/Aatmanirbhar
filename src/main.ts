@@ -258,7 +258,7 @@ function sibling(s: Story, n = 1) {
   return stories[(stories.indexOf(s) + n + stories.length) % stories.length];
 }
 function menuKey(code: string) {
-  if (!rotation.hidden) return false;
+  if (!room || !rotation.hidden) return false;
   if (modal) {
     if (modal === "pause") {
       const items = [...dialog.querySelectorAll<HTMLButtonElement>(".pause-actions button")];
@@ -434,14 +434,36 @@ window.addEventListener("pagehide", () => {
   if (active()) openPanel("pause");
 });
 refreshAudio();
-render();
-createOffice(canvas)
-  .then((view) => {
+async function boot() {
+  const splash = document.querySelector<HTMLElement>("#boot")!;
+  const stage = document.querySelector<HTMLElement>("#stage")!;
+  const track = splash.querySelector<HTMLElement>(".track")!;
+  const completed = new Set<string>();
+  const total = Number(track.getAttribute("aria-valuemax"));
+  const reduced = p.reduced;
+  track.setAttribute("aria-label", text[p.language].loading);
+  document.documentElement.lang = p.language;
+  if (reduced) splash.querySelector<SVGElement>(".pulse")!.style.animation = "none";
+  function loaded(id: string) {
+    completed.add(id);
+    track.setAttribute("aria-valuenow", String(completed.size));
+    track.style.setProperty("--loaded", String(completed.size / total));
+  }
+  try {
+    const view = await createOffice(canvas, loaded);
+    view.draw(run, true, p, 0, 0, null);
+    await view.firstFrame();
     room = view;
-    render();
-  })
-  .catch((err) => {
+    loaded("frame");
+  } catch (err) {
     console.error("Could not prepare the 3D office", err);
     loadingFailed = true;
-    render();
-  });
+  }
+  render();
+  stage.inert = false;
+  splash.setAttribute("aria-hidden", "true");
+  splash.classList.add("done");
+  if (reduced || loadingFailed) splash.remove();
+  else setTimeout(() => splash.remove(), 260);
+}
+void boot();

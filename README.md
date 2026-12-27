@@ -50,6 +50,7 @@ npm run dev
 - `npm run build` creates the static site in `dist/`. Its relative URLs work under a GitHub Pages project path.
 - `npm run offline` creates `dist/Aatmanirbhar.html`, a single file you can open offline. Run this last because the site build clears `dist/`.
 - `npm run test:browser` plays the built site in Chromium. Add `-- --touch --offline` to test the standalone file with touch input. Install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to your browser executable.
+- `npm run test:loading` checks the loading screen on a slow connection and verifies recovery when the script or a texture fails.
 
 ## How it works
 

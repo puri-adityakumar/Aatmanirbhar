@@ -1,30 +1,32 @@
 import { trainingInsert } from "./training.js";
 import { sculpt } from "./sculpt.js";
-import { portrait } from "./portrait.js";
+import { tailor } from "./tailoring.js";
+import { sculptHand, softenWrists } from "./hands.js";
+import { portrait } from "./head.js";
 
 const palettes = {
   arun: {
-    skin: 0xa96140,
+    skin: 0xa3644c,
     lip: 0x884234,
     hair: 0x211a1b,
     lock: 0x302526,
-    shirt: 0x87a9d9,
-    edging: 0xb1c9eb,
+    shirt: 0x779ece,
+    edging: 0x9cbde3,
     pants: 0x26364e,
     shoe: 0x763e28,
   },
   mira: {
-    skin: 0xc47a4f,
+    skin: 0xba7859,
     lip: 0x9d3934,
     hair: 0x21191a,
     lock: 0x322321,
-    shirt: 0xe69817,
+    shirt: 0xde9019,
     edging: 0xffc85b,
     pants: 0x15535b,
     shoe: 0x934728,
   },
   medic: {
-    skin: 0x985d40,
+    skin: 0x955e49,
     lip: 0x7b4138,
     hair: 0x181b21,
     lock: 0x393136,
@@ -34,7 +36,7 @@ const palettes = {
     shoe: 0x161e26,
   },
   player: {
-    skin: 0xb66a45,
+    skin: 0xab6748,
     lip: 0x964b3d,
     hair: 0x20191c,
     lock: 0x302425,
@@ -54,11 +56,21 @@ export function wardrobe(kind) {
   const palette = palettes[kind] ?? palettes.player;
   const { skin, shirt, edging, pants, shoe } = palette;
   const g = sculpt();
+  g.finishFor(skin, 0.57, 1);
+  g.finishFor(palette.lip, 0.5, 0.65);
+  g.finishFor(palette.hair, 0.68);
+  g.finishFor(palette.lock, 0.63);
+  for (const fabric of [shirt, edging, pants]) g.finishFor(fabric, 0.89, 0, 1);
+  g.finishFor(shoe, 0.47);
+  g.finishFor(gold, 0.34, 0, 0, 0.72);
+  g.finishFor(0xadacad, 0.3, 0, 0, 0.85);
+  g.finishFor(0x142531, 0.27);
   const { joint, loft, oval, strand, box } = g;
   const hips = joint("Hips"),
     torso = joint("Spine", hips),
     skirt = joint("Kurta", hips);
-  const face = portrait(g, torso, { ...palette, mira, arun });
+  const style = { ...palette, mira, arun, medic: kind === "medic" };
+  const face = portrait(g, torso, style);
   const shirtBone = joint("Shirt", torso),
     insert = arun ? trainingInsert(g, torso) : null;
   const chestBones = arun ? [shirtBone, insert].map((b) => joint("Chest", b)) : [];
@@ -67,7 +79,7 @@ export function wardrobe(kind) {
   phone.rotation.x = -0.35;
   box(phone, 0x162634, 0, 0, 0, 14, 151, 74);
   box(phone, 0x59808a, 0, 0, 0, 15, 143, 68);
-  for (const z of [-22, -6]) oval(phone, 0x152136, -8, 58, z, 2, 7, 7);
+  for (const z of [-22, -6]) oval(phone, 0x152136, -8, 58, z, 2, 7, 7, 0, 0, 8);
   const shoulder = mira ? 162 : 189;
   loft(
     torso,
@@ -76,7 +88,9 @@ export function wardrobe(kind) {
       [435, 66, 69],
       [501, 61, 61],
       [541, 54, 56],
-      [606, 60, 61, 5],
+      [559, 53, 55, 1, 0, 0.93],
+      [579, 55, 59, 3, 0, 0.81],
+      [606, 60, 61, 5, 0, 0.73],
       [629, 55, 55, 7],
     ],
     18,
@@ -85,8 +99,8 @@ export function wardrobe(kind) {
     hips,
     pants,
     [
-      [-104, 85, 49],
-      [-91, 142, 83, -7],
+      [-99, 85, 49],
+      [-86, 142, 83, -7],
       [-56, 174, 110, -6],
       [9, 175, 112, -4],
       [65, 151, 105],
@@ -94,95 +108,65 @@ export function wardrobe(kind) {
       [74, 1, 1],
     ],
     20,
-  );
-  loft(
-    shirtBone,
-    shirt,
-    [
-      [5, 151, 103],
-      [42, 159, 107],
-      [68, 159, 106],
-      [89, 172, 123],
-      [105, 171, 122],
-      [129, 166, 115],
-      [180, mira ? 145 : 166, 109],
-      [265, mira ? 150 : 176, 115, 6],
-      [343, mira ? 167 : 192, 128, 12],
-      [400, shoulder + 12, 120, 8],
-      [454, shoulder + 18, 110],
-      [481, shoulder + 6, 96],
-      [500, shoulder - 24, 82],
-      [520, 89, 68],
-      [527, 55, 50],
-    ],
-    28,
-    (p, s, c, i, a) => {
-      if (i > 2 && i < 7) {
-        p.y += Math.sin(3 * a + i * 0.9) * 6;
-        p.z += c * 4 * Math.sin(9 * a);
-      }
-      if (i > 6 && i < 11 && mira && c > 0) p.z += Math.abs(s) * c * 15;
-      p.z = Math.max(-116, p.z);
-      return 0.94 + 0.06 * Math.cos(a * 4);
+    (p) => {
+      if (mira) p.z *= 0.72;
     },
-    0.88,
   );
-  if (kind === "medic") {
-    // Reflective piping and a white-on-green first aid badge.
-    for (const y of [150, 207]) {
-      loft(
-        shirtBone,
-        0xf5ea9d,
-        [
-          [y, 174, 126],
-          [y + 25, 174, 126],
-        ],
-        32,
-      );
-    }
-    box(shirtBone, 0x006452, 88, 369, 134, 85, 74, 8, 0, 0.34);
-    box(shirtBone, white, 91, 369, 140, 48, 15, 6, 0, 0.34);
-    box(shirtBone, white, 91, 369, 140, 15, 48, 6, 0, 0.34);
-    for (const side of [-1, 1]) {
-      box(shirtBone, 0xe9e8c8, side * 106, 318, -111, 37, 285, 14, 0, -side * 0.23);
-    }
-  }
+  tailor(g, shirtBone, shoulder, style);
   if (mira) {
-    // Flared hem turns with the thighs while the bodice remains on the spine.
+    // The hem and each embroidered leaf use the same skirt cross-sections.
+    const panels = [
+      [-387, 215, 133],
+      [-356, 215, 133],
+      [-257, 207, 134],
+      [-100, 203, 135],
+      [0, 195, 134],
+      [76, 173, 125],
+      [117, 163, 115],
+    ];
     const flare = (p, s, c, i, a) => {
       const fold = Math.sin(11 * a + 0.5) * 4;
       p.z += c * fold;
       p.x += s * fold;
-      if (c < 0) p.z *= 0.82;
-      return 0.94 + fold * 0.015;
+      return 0.94 + fold * 0.021;
     };
-    loft(
-      skirt,
-      shirt,
-      [
-        [-386, 215, 133],
-        [-356, 215, 133],
-        [-257, 207, 134],
-        [-100, 203, 135],
-        [0, 195, 134],
-        [76, 173, 125],
-        [117, 163, 115],
-      ],
-      36,
-      flare,
-      0.7,
-    );
+    loft(skirt, shirt, panels, 48, flare, 0.7);
     loft(
       skirt,
       edging,
       [
-        [-387, 217, 135],
-        [-379, 217, 135],
+        [-388, 217, 135],
+        [-385, 218, 136],
+        [-380, 218, 136],
+        [-378, 216, 134],
+        [-372, 216, 134],
+        [-370, 217, 135],
       ],
-      36,
+      48,
       flare,
       0.7,
     );
+    function panelDepth(x, y) {
+      const hi = panels.findIndex((row) => row[0] > y);
+      const a = panels[hi - 1],
+        b = panels[hi];
+      const t = (y - a[0]) / (b[0] - a[0]);
+      const radius = a[1] + (b[1] - a[1]) * t;
+      const angle = Math.asin(Math.sign(x) * Math.abs(x / radius) ** (1 / 0.7));
+      return (a[2] + (b[2] - a[2]) * t + 4 * Math.sin(11 * angle + 0.5)) * Math.cos(angle) ** 0.7;
+    }
+    for (const cx of [-127, -43, 43, 127]) {
+      for (let j = 0; j < 4; j++) {
+        const cy = -327 + j * 94;
+        for (const leaf of [-1, 0, 1]) {
+          g.patch(skirt, edging, 2, 4, (u, v) => {
+            const x = cx + leaf * (1 + 10 * v) + (u - 0.5) * 7 * Math.sin(Math.PI * v);
+            const y = cy + (leaf ? 10 * v : 15 * v + 4);
+            return [x, y, panelDepth(x, y) + 2.3, 0.91 + 0.18 * v];
+          });
+        }
+      }
+    }
     loft(
       shirtBone,
       edging,
@@ -194,30 +178,6 @@ export function wardrobe(kind) {
       ],
       20,
     );
-    for (const s of [-1, 1]) {
-      strand(
-        shirtBone,
-        0x123e78,
-        [
-          [0, 528, -80],
-          [s * 83, 529, -14],
-          [s * 84, 504, 79],
-          [s * 71, 440, 118],
-          [s * 44, 350, 149],
-          [s * 28, 291, 131],
-          [0, 218, 123],
-        ],
-        7,
-      );
-      for (let j = 0; j < 4; j++) {
-        const y = -325 + j * 96;
-        for (const x of [43, 126]) {
-          const z = 136 * (1 - (x / (201 - y * 0.038)) ** 2.86) ** 0.35 + 4;
-          oval(skirt, edging, s * x, y, z, 5, 10, 4, 0.65);
-          oval(skirt, edging, s * x + 9, y + 8, z, 4, 4, 4);
-        }
-      }
-    }
     box(shirtBone, 0x22486b, 0, 168, 125, 78, 104, 6);
     box(shirtBone, white, 0, 169, 129, 68, 85, 4);
     box(shirtBone, 0x176579, 0, 197, 132, 60, 15, 2);
@@ -244,130 +204,7 @@ export function wardrobe(kind) {
       box(hips, pants, s * 82, 34, 107, 15, 58, 9, 0, s * 0.38);
       box(hips, pants, s * 91, 34, -102, 15, 58, 9, 0, -s * 0.38);
     }
-    loft(
-      shirtBone,
-      shirt,
-      [
-        [482, 103, 82],
-        [502, 96, 82],
-        [541, 78, 73],
-        [546, 74, 71],
-        [545, 59, 57],
-      ],
-      24,
-    );
-    loft(
-      shirtBone,
-      skin,
-      [
-        [464, 1, 1, 114],
-        [495, 23, 6, 95],
-        [513, 37, 9, 82],
-        [538, 41, 9, 72],
-        [547, 43, 9, 69],
-        [553, 32, 9, 46],
-        [554, 1, 1, 37],
-      ],
-      12,
-    );
-    loft(
-      shirtBone,
-      edging,
-      [
-        [535, 82, 77],
-        [542, 79, 74],
-      ],
-      24,
-    );
-    for (const s of [-1, 1]) {
-      loft(
-        shirtBone,
-        edging,
-        [
-          [444, 1, 1, 122, s * 66],
-          [475, 39, 12, 104, s * 64],
-          [497, 40, 13, 89, s * 62],
-          [536, 18, 9, 62, s * 53],
-        ],
-        10,
-      );
-    }
-    strand(
-      shirtBone,
-      edging,
-      [
-        [0, 464, 114],
-        [0, 440, 119],
-        [0, 345, 142],
-        ...(arun
-          ? [
-              [0, 263, 122],
-              [0, 170, 111],
-              [0, 93, 125],
-            ]
-          : []),
-      ],
-      3,
-    );
-    for (const [y, z] of [
-      [458, 116],
-      [392, 133],
-      [330, 143],
-      [268, 124],
-      [200, 114],
-      [133, 119],
-    ]) {
-      if (arun || y > 340) oval(shirtBone, white, 1, y, z, 5, 5, 3);
-    }
-    if (arun) {
-      strand(
-        shirtBone,
-        0x7195c3,
-        [
-          [54, 379, 133],
-          [97, 373, 125],
-          [141, 371, 106],
-        ],
-        2,
-      );
-      strand(
-        shirtBone,
-        0x7195c3,
-        [
-          [54, 379, 133],
-          [60, 286, 120],
-          [102, 270, 105],
-          [137, 291, 91],
-          [141, 371, 106],
-        ],
-        1.5,
-      );
-      box(shirtBone, 0x293954, 123, 383, 112, 9, 40, 9, 0, 0.55);
-    } else {
-      // Contrast shoulder piping makes the player's back legible in motion.
-      strand(
-        shirtBone,
-        edging,
-        [
-          [-192, 457, -57],
-          [-124, 452, -91],
-          [0, 451, -112],
-          [124, 452, -91],
-          [192, 457, -57],
-        ],
-        3.4,
-      );
-      for (const s of [-1, 1])
-        strand(
-          shirtBone,
-          edging,
-          [
-            [s * 74, 515, -39],
-            [s * 120, 479, -79],
-            [s * 155, 454, -76],
-          ],
-          3.5,
-        );
+    if (!arun && !style.medic) {
       oval(shirtBone, white, 104, 373, 124, 20, 20, 4, 0, 0.44);
       oval(shirtBone, shirt, 105, 373, 127, 12, 12, 4, 0, 0.44);
     }
@@ -388,7 +225,9 @@ export function wardrobe(kind) {
         [-478, 3, 4],
         [-454, 56, 49],
         [-425, 67, 68],
-        [-375, 68, 76],
+        [-389, 67, 72],
+        [-372, 70, 77],
+        [-354, 67, 74],
         [-281, 74, 83],
         [-160, 85, 99],
         [-61, 89, 109, -4],
@@ -397,11 +236,15 @@ export function wardrobe(kind) {
         [58, 1, 1],
       ],
       16,
-      (p) => {
+      (p, x, z, i, a) => {
+        const crease = i > 1 && i < 6 ? Math.sin(a * 2 + i) : 0;
+        p.y += crease * 9;
+        p.z += Math.max(0, z) * Math.cos(6 * a) * 2.2;
         if (mira) {
           p.x *= 0.87;
           p.z *= p.y < -240 ? 0.86 : 0.69;
         }
+        return 0.96 + 0.035 * Math.cos(6 * a) + crease * 0.072;
       },
     );
     loft(
@@ -412,6 +255,7 @@ export function wardrobe(kind) {
         [-399, 61, 65],
         [-371, 65, 65],
         [-352, 62, 63],
+        [-333, 65, 66],
         [-202, 68, 72, -10],
         [-125, 70, 76, -9],
         [-42, 64, 65],
@@ -421,7 +265,8 @@ export function wardrobe(kind) {
       ],
       16,
       (p, x, z, i, a) => {
-        if (i < 4) p.y += 5 * Math.sin(3 * a + i) + (mira ? 46 : 0);
+        if (i < 5) p.y += 5 * Math.sin(3 * a + i) + (mira ? 46 : 0);
+        return i === 2 || i === 4 ? 0.85 : 1;
       },
     );
     loft(
@@ -444,7 +289,7 @@ export function wardrobe(kind) {
         [-52, 59, 132, 59],
         [-49, 55, 128, 59],
       ],
-      20,
+      16,
       undefined,
       0.75,
     );
@@ -460,7 +305,7 @@ export function wardrobe(kind) {
         [26, 49, 58, -4],
         [31, 42, 47, -6],
       ],
-      20,
+      16,
       undefined,
       0.77,
     );
@@ -469,11 +314,13 @@ export function wardrobe(kind) {
         foot,
         mira ? gold : player ? white : 0x482a21,
         [
-          [-35, 9 - j * 10, 65 + j * 20],
-          [0, 17 - j * 10, 72 + j * 20],
-          [35, 9 - j * 10, 65 + j * 20],
+          [-32, 12 - j * 8, 61 + j * 20],
+          [0, 23 - j * 8, 68 + j * 20],
+          [32, 12 - j * 8, 61 + j * 20],
         ],
-        3,
+        2.7,
+        5,
+        5,
       );
     const w = mira ? 0.88 : 1;
     loft(
@@ -483,21 +330,28 @@ export function wardrobe(kind) {
         [-332, 4, 5],
         [-313, 47, 49],
         [-288, 58, 61],
-        [-252, 62, 64],
-        [-224, 57, 62],
+        [-258, 62, 64],
+        [-238, 56, 60],
+        [-222, 61, 64],
+        [-205, 59, 62],
         [-160, 62, 67],
         [-90, 66, 77],
         [-35, 73, 86],
         [5, 71, 81],
-        [38, 57, 68],
-        [59, 31, 41],
-        [63, 2, 3],
+        [31, 61, 72],
+        [46, 43, 51],
+        [54, 22, 29],
+        [56, 0, 0],
       ],
       16,
-      (p) => {
-        p.x *= w;
-        p.z *= w;
+      (p, x, z, i, a) => {
+        const gather = i === 14 ? 0 : i >= 2 && i <= 6 ? (player ? 0.32 : 1) : 0.21;
+        const wrinkle = gather * (Math.sin(5 * a + i * 0.87) + 0.46 * Math.cos(3 * a - i));
+        p.x = (p.x + x * 3.3 * wrinkle) * w;
+        p.z = (p.z + z * 3.6 * wrinkle) * w;
+        p.y += 6.2 * gather * Math.sin(2 * a + i * 0.78);
         if (player && p.y < -150) p.y = -150 + (p.y + 150) * 0.37;
+        return 0.97 + 0.086 * wrinkle - (i === 4 ? 0.09 : 0);
       },
     );
     if (player) {
@@ -505,9 +359,12 @@ export function wardrobe(kind) {
         upper,
         edging,
         [
-          [-204, 57, 60],
-          [-193, 64, 66],
-          [-185, 62, 65],
+          [-206, 54, 58],
+          [-201, 65, 67],
+          [-198, 65, 68],
+          [-189, 65, 68],
+          [-186, 64, 67],
+          [-184, 58, 63],
         ],
         16,
       );
@@ -528,9 +385,15 @@ export function wardrobe(kind) {
       fore,
       skin,
       [
-        [-283, 28, 31],
-        [-239, 30, 34],
-        [-197, 33, 37],
+        [-298, 6, 8],
+        [-292, 16, 19],
+        [-285, 21, 23],
+        [-278, 23, 25],
+        [-267, 24, 26],
+        [-254, 25, 29],
+        [-239, 28, 33],
+        [-197, 32, 37],
+        [-155, 38, 43],
         [-110, 43, 50],
         [-56, 48, 54],
         [0, player ? 45 : 36, player ? 47 : 37],
@@ -552,89 +415,81 @@ export function wardrobe(kind) {
           [-32, 58, 64],
           [9, 55, 59],
           [36, 43, 44],
+          [49, 2, 2],
         ],
-        16,
+        14,
+        (p) => {
+          p.x *= w;
+          p.z *= w;
+        },
       );
       loft(
         fore,
         edging,
         [
-          [-104, 43, 50],
-          [-103, 49, 56],
-          [-99, 59, 65],
-          [-85, 61, 66],
-          [-48, 61, 66],
-          [-45, 54, 58],
+          [-101, 35, 39, 0, 0, 0.57],
+          [-105, 51, 57, 0, 0, 0.77],
+          [-101, 59, 65],
+          [-96, 60, 66],
+          [-94, 60, 66, 0, 0, 0.69],
+          [-92, 60, 66],
+          [-62, 62, 67],
+          [-59, 62, 67, 0, 0, 0.75],
+          [-56, 62, 67],
+          [-51, 61, 66],
+          [-48, 54, 58, 0, 0, 0.64],
         ],
-        16,
+        18,
+        (p, x, z, i, a) => {
+          p.y += 3 * Math.sin(2 * a + s);
+          p.x *= w;
+          p.z *= w;
+        },
       );
+      oval(fore, white, s * 60 * w, -75, 0, 3.7, 6.4, 6.4, 0, 0, 8);
     }
     if (s === 1) {
       loft(
         fore,
         mira ? gold : 0x342f2c,
         [
-          [-246, 32, 37],
-          [-242, 34, 40],
-          [-225, 35, 40],
-          [-223, 32, 36],
+          [-246, 28, 31],
+          [-245, 32, 36],
+          [-242, 33, 38],
+          [-227, 34, 39],
+          [-224, 33, 37],
+          [-223, 28, 33],
         ],
         14,
+        (p) => {
+          p.x *= w;
+          p.z *= w;
+        },
       );
       if (!mira) {
         oval(fore, 0xadacad, 33, -235, 0, 7, 21, 21);
         oval(fore, 0x142531, 38, -235, 0, 5, 17, 17);
+        strand(
+          fore,
+          white,
+          [
+            [42, -229, -6],
+            [43, -235, 0],
+            [42, -226, 8],
+          ],
+          1.1,
+          5,
+          4,
+        );
+        oval(fore, gold, 43, -235, 0, 1, 2, 2, 0, 0, 6);
       }
     }
-    // The palm faces inward at rest. The thumb is on the leading edge.
-    loft(
-      hand,
-      skin,
-      [
-        [-99, 1, 1],
-        [-84, 17, 34],
-        [-65, 22, 42],
-        [-41, 24, 40],
-        [-16, 24, 32],
-        [10, 24, 29],
-      ],
-      12,
-    );
-    strand(
-      hand,
-      skin,
-      [
-        [0, -19, 19],
-        [-s * 8, -42, 39],
-        [-s * 19, -68, 49],
-        [-s * 23, -86, 43],
-      ],
-      (t) => (t > 0.86 ? (10 * (1 - t)) / 0.14 : 15 - 6 * t),
-      8,
-      10,
-    );
-    finger.position.y = -72;
-    for (let i = 0; i < 4; i++) {
-      const z = 29 - i * 19,
-        len = [83, 89, 83, 67][i];
-      strand(
-        i === 0 ? hand : finger,
-        skin,
-        [
-          [0, 0, z],
-          [0, -len * 0.42, z],
-          [-s * 5, -len * 0.75, z - 1],
-          [-s * 13, -len, z - 2],
-        ].map(([x, y, z]) => [x, y - (i === 0 ? 72 : 0), z]),
-        (t) => (t < 0.9 ? 10.7 - 2 * t : 8.7 * (1 - t) * 10),
-        7,
-        10,
-      );
-    }
+    sculptHand(g, hand, finger, s, skin, mira ? 0.935 : 1);
     return { s, thigh, shin, foot, upper, fore, hand, finger };
   });
   const folds = mira ? sides.map(() => joint("Pleat")) : null;
-  const mesh = g.finish();
+  const mesh = g.finish(face.head);
+  softenWrists(mesh.geometry, sides);
   if (arun) {
     // Only the central front of the shirt or training shell yields. Keep the
     // two connectors fixed so the scene can anchor leads independently.

@@ -22,6 +22,7 @@ import normal from "./office/oak_veneer_01-nor_gl.jpg";
 import arm from "./office/oak_veneer_01-arm.jpg";
 import env from "./office/poly_haven_studio-hdri.hdr?url";
 const maps = { color, normal, arm, env };
+const shadowOnlyLayer = 1;
 
 // Continue the desk study down to the floor for the two shelter views.
 function buildRoom(scene, kit) {
@@ -70,17 +71,20 @@ function buildRoom(scene, kit) {
     box(storage, cabinet, 0.68, 0.33, 0.372, x, 0.267, 0, 0.004);
     box(storage, iron, 0.138, 0.017, 0.032, x, 0.356, 0.19, 0.003);
   }
+  const parts = new Map();
+  for (const mesh of storage.children) {
+    if (!parts.has(mesh.material)) parts.set(mesh.material, []);
+    parts.get(mesh.material).push(mesh);
+  }
+  for (const [material, meshes] of parts) flatMerge(meshes, storage, material);
   contact(scene, 0.79, -2.29, 2, 0.88, 0.69, 6, -0.748);
   const animate = furnish(scene, kit, room);
   // The window frame is outside the playable volume and casts the bands of light.
-  const blindMaterial = new T.MeshBasicMaterial({
-    colorWrite: false,
-    depthWrite: false,
-  });
   const blinds = group((0.98 * 0.62) / 0.85, 0.62, (0.28 * 0.62) / 0.85, -0.42);
   for (const x of [-1.1, -0.8, -0.57, -0.35, -0.195, 0.105, 0.298, 0.54, 0.88, 1.3])
-    box(blinds, blindMaterial, 0.032, 0.012, 3.6, x, 0, 0);
-  box(blinds, blindMaterial, 4, 0.012, 0.055, 0, 0.002, -0.205);
+    box(blinds, iron, 0.032, 0.012, 3.6, x, 0, 0);
+  box(blinds, iron, 4, 0.012, 0.055, 0, 0.002, -0.205);
+  flatMerge([...blinds.children], blinds, iron).layers.set(shadowOnlyLayer);
   return animate;
 }
 
@@ -113,10 +117,9 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
     far: 14,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.layers.enable(shadowOnlyLayer);
   sun.shadow.bias = -0.00012;
   sun.shadow.normalBias = 0.003;
-  sun.shadow.radius = 1.6;
   scene.add(sun, new T.HemisphereLight(0xd1edff, 0xffcc99, 0.73));
   loaded("renderer");
   const kit = await buildDesk(scene, renderer, maps, loaded);
@@ -127,9 +130,9 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
     kitAED = equipment(scene);
   const shot = framing(camera);
   loaded("room");
-  await yieldToPage();
   const cast = {};
   for (const who of ["mira", "arun", "player", "medic"]) {
+    await yieldToPage();
     cast[who] = createActor(who);
     scene.add(cast[who].root);
   }
@@ -138,6 +141,7 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
   const overlay = new T.Scene(),
     eye = new T.PerspectiveCamera(66, 1, 0.006, 1.42);
   const hands = createHands();
+  const sternum = v();
   const brace = createBrace();
   scene.add(brace.root);
   const key = new T.DirectionalLight(0xffebca, 3.4);
@@ -275,13 +279,15 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
         amount: still ? 1 : smooth(g, 0.16, 0.63),
       });
     }
+    // Auto drops below 75% only after two sustained runs of slow frames.
+    // Keep full shadow detail in the menu and while the device keeps up.
+    const constrained = !menu && quality === "auto" && scale < 0.75;
+    const shadowHz = menu ? 8 : quality === "high" ? 60 : constrained ? 12 : 24;
     const dynamic = quality !== "low" && (!menu || !still);
-    if (
-      lastShadow < 0 ||
-      (dynamic &&
-        (t - lastShadow > 1 / (menu ? 8 : quality === "high" ? 60 : 24) || t < lastShadow))
-    ) {
+    if (lastShadow < 0 || (dynamic && (t - lastShadow > 1 / shadowHz || t < lastShadow))) {
       lastShadow = t;
+      sun.shadow.mapSize.setScalar(constrained ? 1024 : 2048);
+      sun.shadow.radius = constrained ? 1.2 : 1.6;
       renderer.shadowMap.needsUpdate = true;
     }
     renderer.clear();
@@ -307,6 +313,18 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
       fov: camera.fov,
       reduced: still,
     });
+    // A second camera draws the forearms. Keep the heel of the lower hand
+    // over the sternum while the world camera pans across to the AED.
+    const offset = hands.root.position;
+    if (action === "compress") {
+      const depth = compressionDepth(r);
+      sternum.set(patient.x, -0.49 - depth * 0.044, patient.z)
+        .applyMatrix4(camera.matrixWorldInverse);
+      const scale = ((0.645 + depth * 0.032) * hands.root.scale.z) / Math.max(0.1, -sternum.z);
+      offset.set(sternum.x * scale, sternum.y * scale, 0);
+    } else if (r.stage === "analyse" && !still) {
+      offset.multiplyScalar(Math.exp(-dt * 14));
+    } else offset.set(0, 0, 0);
     if (hands.root.visible) {
       eye.fov = camera.fov;
       eye.updateProjectionMatrix();

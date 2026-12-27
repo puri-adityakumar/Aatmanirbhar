@@ -16,7 +16,7 @@ Arun reports new pressure in his chest. He is responsive and breathing normally.
 
 This scene follows the [AHA and American Red Cross first aid guidelines on acute chest pain](https://cpr.heart.org/en/resuscitation-science/2024-first-aid-guidelines/) and the [Red Cross steps for helping someone with a suspected heart attack](https://www.redcross.org/take-a-class/resources/learn-first-aid/heart-attack). It does not ask the player to diagnose a heart attack or choose medication.
 
-## Every second
+## Arun collapses
 
 This is a **witnessed sudden adult collapse** in a safe office, with a helper and a semi-automatic automated external defibrillator (AED) nearby. Care for children, drowning and other circumstances can differ.
 
@@ -27,4 +27,6 @@ This is a **witnessed sudden adult collapse** in a safe office, with a helper an
 
 ## Interpreting the review
 
-The timeline records actions during active play. CPR feedback compares intervals between taps and separates AED-directed pauses from player interruptions. The game can check a selected point on the model and timing on a screen. It cannot assess real hand placement, compression depth, recoil or clinical competence. Practise with a trained instructor and a manikin.
+The timeline records actions during active play. Time to first push starts with the witnessed collapse. Restart time starts with shock delivery or a no-shock instruction. The rhythm measure compares intervals between taps and separates AED-directed pauses from player interruptions. The game's pass criteria and accelerated arrival times are for play only.
+
+The game checks a selected point on the model and timing on a screen. It cannot assess real hand placement, compression depth, recoil or clinical competence. Practise with a trained instructor and a manikin. The optional [clips](media-credits.md) show exercises and a simplified illustration. They do not demonstrate every step of a response.

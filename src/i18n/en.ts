@@ -1,6 +1,15 @@
 import type { Action, Goal, Story } from "../game/engine.ts";
 
 export const en = {
+  protect: "Cover your head and neck",
+  standClear: "Stand clear",
+  watchClip: "Watch clip",
+  clipUnavailable: "Video unavailable",
+  clip: {
+    quake: "Office drill · Taking cover under a desk",
+    pain: "Animation · A clot can block blood flow to the heart",
+    arrest: "CPR practice · Chest compressions on a manikin",
+  },
   launch: "Play",
   rotate: "Turn your phone",
   sideways: "Play sideways",
@@ -49,6 +58,7 @@ export const en = {
   third: "Third person",
   sensitivity: "Look sensitivity",
   reduced: "Reduce motion",
+  effects: "Sound effects",
   volume: "Volume",
   voice: "Spoken dialogue",
   captions: "Captions",
@@ -68,7 +78,7 @@ export const en = {
   fetch: "Send for AED",
   guide: "Guide crew",
   ask: "Ask Mira",
-  call: "Call 112",
+  call: "Simulate 112",
   calling: "112 contacted",
   responding: "Arun is responding",
   gasping: "Unresponsive · Only gasping",
@@ -117,7 +127,7 @@ export const en = {
         "Chest pressure can be urgent. Call 112, help him rest and watch his breathing. If he becomes unresponsive and is not breathing normally, start CPR and send for an AED.",
     },
     arrest: {
-      title: "Every second",
+      title: "Arun collapses",
       short: "CPR & AED",
       description:
         "An adult coworker collapses. You and Mira are first on the scene. Work together until help arrives.",
@@ -153,7 +163,7 @@ export const en = {
   event: {
     lateCall: "Call 112 as soon as you recognise the emergency.",
     interrupt: "Keep interruptions short. Continue until the AED or crew directs you to stop.",
-    restartSlow: "Resume compressions promptly after the AED decision.",
+    restartSlow: "Resume compressions immediately after a shock or “No shock advised.”",
     guideAuto: "Mira met the crew",
     lateFetch: "Ask someone to bring the AED right away.",
     drop: "Dropped low",
@@ -188,7 +198,7 @@ export const en = {
     noShock: "No shock advised",
     resume: "Resumed compressions",
     handover: "Crew took over",
-    delay: "Start CPR immediately while help is on the way.",
+    delay: "Check response and breathing promptly. If there’s no response and breathing is absent or only gasps, start CPR immediately.",
     pace: "Aim for 100–120 pushes per minute.",
   } satisfies Record<Action, string>,
 };

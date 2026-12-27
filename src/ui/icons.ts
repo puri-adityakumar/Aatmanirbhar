@@ -1,4 +1,5 @@
 const drawing = {
+  film: '<rect x="2" y="4" width="20" height="16" rx="3"/><path fill="currentColor" d="M10 9v6l5-3z"/>',
   fullscreen: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
   windowed: '<path d="M9 3v6H3M21 9h-6V3M3 15h6v6M15 21v-6h6"/>',
   rotate:

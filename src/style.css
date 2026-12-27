@@ -1,5 +1,6 @@
 @import "./ui/fonts.css";
 @import "./ui/hud.css";
+@import "./ui/film.css";
 
 :root {
   color-scheme: dark;
@@ -7,8 +8,7 @@
   background: #091f20;
   font:
     550 16px/1.5 Manrope,
-    Hindi,
-    Bengali,
+    Indic,
     system-ui,
     sans-serif;
   --ink: #0d2627;
@@ -16,19 +16,19 @@
   --orange: #ff744a;
   --apricot: #ff9063;
   --mint: #8eead3;
+  --amber: #ffd166;
   --line: #d8ffff32;
   --mist: #ddecdfc9;
   --pad-x: clamp(26px, 5.8vw, 122px);
   --pad-y: clamp(20px, 4.25vh, 60px);
   --pad-top: max(var(--pad-y), env(safe-area-inset-top));
   --pad-bottom: max(16px, 2.35vh, env(safe-area-inset-bottom));
-  --display: Space, Hindi, Bengali, sans-serif;
+  --display: Space, Indic, sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
-:lang(hi),
-:lang(bn) {
-  --display: Manrope, Hindi, Bengali, sans-serif;
+:not(:lang(en)) {
+  --display: Manrope, Indic, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -146,10 +146,9 @@ h1 span {
 h2 {
   font-size: clamp(26px, 3.35vw, 44px);
 }
-:lang(hi):is(h1, h2),
-:lang(bn):is(h1, h2) {
+:not(:lang(en)):is(h1, h2) {
   line-height: 1.22;
-  letter-spacing: -0.022em;
+  letter-spacing: normal;
   font-weight: 800;
 }
 kbd {
@@ -161,8 +160,7 @@ kbd {
   font:
     650 13px/1 Space,
     Manrope,
-    Hindi,
-    Bengali,
+    Indic,
     sans-serif;
   letter-spacing: 0.05em;
   padding: 0 6px;
@@ -237,8 +235,7 @@ footer {
   font: 700 clamp(21px, 2vw, 31px) / 1.3 var(--display);
   letter-spacing: -0.049em;
 }
-.brand:lang(hi),
-.brand:lang(bn) {
+.brand:not(:lang(en)) {
   letter-spacing: 0;
 }
 .brand img {
@@ -286,6 +283,9 @@ footer {
   width: 15px;
 }
 .language select {
+  /* Measure the current name. Sizing to every option requests all seven
+     script fonts on an English player's first visit. */
+  field-sizing: content;
   background: transparent;
   appearance: none;
   -webkit-appearance: none;
@@ -307,8 +307,7 @@ footer {
 }
 .eyebrow,
 .chapter .number,
-h3,
-.subtitle strong {
+h3 {
   font-family: var(--display);
   font-size: 13px;
   font-weight: 700;
@@ -316,10 +315,8 @@ h3,
   line-height: 1.4;
   text-transform: uppercase;
 }
-.eyebrow:lang(hi),
-.eyebrow:lang(bn),
-h3:lang(hi),
-h3:lang(bn) {
+.eyebrow:not(:lang(en)),
+h3:not(:lang(en)) {
   letter-spacing: 0.01em;
   font-size: 15px;
 }
@@ -327,11 +324,17 @@ h3:lang(bn) {
   gap: 12px;
   color: #ff996e;
 }
-.rule {
-  display: block;
-  width: 34px;
-  height: 2px;
-  background: currentColor;
+.eyebrow svg {
+  width: 18px;
+  height: 18px;
+}
+.eyebrow svg:last-child:not(:first-child) {
+  color: var(--mint);
+}
+.chapter:not(:lang(en)),
+.tabs button:not(:lang(en)),
+kbd:not(:lang(en)) {
+  letter-spacing: normal;
 }
 .feature h1 {
   font-size: clamp(54px, min(7.85vw, 11.45vh), 145px);
@@ -340,11 +343,14 @@ h3:lang(bn) {
   text-wrap: balance;
   margin: clamp(12px, 1.65vh, 26px) 0 clamp(14px, 2.2vh, 32px);
 }
-.feature h1:lang(hi),
-.feature h1:lang(bn) {
+.feature h1:not(:lang(en)) {
   max-width: 7em;
   font-size: clamp(43px, min(5.5vw, 9vh), 110px);
   line-height: 1.19;
+}
+.feature h1:lang(ml) {
+  max-width: 8.5em;
+  font-size: clamp(35px, min(4.47vw, 8.5vh), 96px);
 }
 .summary,
 .stat,
@@ -463,7 +469,7 @@ footer nav {
   color: var(--mint) !important;
 }
 .footnote {
-  color: #cfdfddbd;
+  color: #dbebe8;
   font-size: 12px;
   font-weight: 520;
   gap: 6px;
@@ -473,12 +479,20 @@ footer nav {
   text-align: right;
   margin-left: auto;
 }
-.footnote svg {
-  width: 14px;
-  height: 14px;
+.powered {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.powered img {
+  height: 1em;
+  width: auto;
 }
 .scrim {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   isolation: isolate;
   z-index: 5;
@@ -501,8 +515,8 @@ footer nav {
   margin-bottom: 18px;
 }
 .panel .tool {
-  width: 39px;
-  height: 39px;
+  width: 44px;
+  height: 44px;
 }
 .setting {
   font-weight: 660;
@@ -785,10 +799,12 @@ input[type="range"] {
     max-width: 100%;
     margin: 6px 0 10px;
   }
-  .feature h1:lang(hi),
-  .feature h1:lang(bn) {
+  .feature h1:not(:lang(en)) {
     max-width: 100%;
     font-size: clamp(34px, 9vw, 60px);
+  }
+  .feature h1:lang(ml) {
+    font-size: min(8.5vw, 58px);
   }
   .modes {
     margin-top: 18px;
@@ -872,9 +888,23 @@ input[type="range"] {
     line-height: 1.37;
     font-size: 10.5px;
   }
-  .footnote svg,
-  .footnote span:first-of-type {
-    display: none;
+  .footnote span {
+    display: block;
+    margin-top: 3px;
+    text-align: center !important;
+  }
+  .home header {
+    margin-bottom: clamp(86px, 21svh, 355px);
+  }
+  .home .tool,
+  .home .language {
+    height: 44px;
+  }
+  .home .tool {
+    width: 44px;
+  }
+  .home .brand span {
+    white-space: nowrap;
   }
   .result {
     padding-top: 16px;
@@ -919,7 +949,33 @@ input[type="range"] {
     gap: 5px;
   }
 }
+@media (max-width: 434px) and (orientation: portrait) {
+  .home [data-do="help"] {
+    display: none;
+  }
+  .home .launch {
+    gap: 10px;
+  }
+  .home .launch .primary {
+    padding-inline: 12px;
+    gap: 8px;
+    font-size: 16px;
+  }
+  .home .switch button {
+    padding-inline: 10px;
+    min-height: 40px;
+  }
+}
 @media (max-width: 374px) {
+  .home .launch .primary {
+    padding-inline: 8px;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .home .launch .watch {
+    padding-inline: 2px;
+    gap: 6px;
+  }
   .brand {
     font-size: 15px;
   }
@@ -934,7 +990,10 @@ input[type="range"] {
     gap: 4px;
   }
   .home header {
-    margin-bottom: 18svh;
+    margin-bottom: 15svh;
+  }
+  .feature h1:lang(ta) {
+    font-size: 8.5vw;
   }
   .language select {
     padding: 0 20px 0 6px;
@@ -953,91 +1012,90 @@ input[type="range"] {
 }
 @media (max-height: 590px) and (orientation: landscape) {
   :root {
-    --pad-y: 12px;
-    --pad-bottom: 9px;
+    --pad-y: 8px;
+    --pad-bottom: max(8px, env(safe-area-inset-bottom));
     --pad-x: 4vw;
-  }
-  .home {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr auto;
-    gap: 8px 20px;
-  }
-  header,
-  footer {
-    grid-column: 1/-1;
   }
   .tools {
     gap: 6px;
   }
   .feature {
-    display: contents;
+    max-width: min(59vw, 570px);
+    padding: 4px 0;
   }
   .feature h1 {
-    font-size: clamp(32px, min(7vw, 14.8vh), 63px);
-    position: absolute;
-    top: 20vh;
-    left: var(--pad-x);
-    max-width: 4.65em;
+    max-width: 9em;
+    margin: 0;
+    font-size: clamp(29px, min(5.9vw, 11.65vh), 63px);
+    line-height: 1.05;
   }
-  .feature h1:lang(hi),
-  .feature h1:lang(bn) {
-    font-size: clamp(26px, 5vw, 48px);
+  .feature h1:not(:lang(en)) {
+    max-width: 10.5em;
+    font-size: clamp(23px, min(4.45vw, 8.6vh), 48px);
+    line-height: 1.32;
   }
   .brand {
     font-size: 18px;
   }
-  .home header {
-    align-self: start;
-  }
-  .tool,
   .language {
-    height: 34px;
     font-size: 13px;
-  }
-  .tool {
-    width: 34px;
   }
   .home .eyebrow {
     display: none;
   }
+  .launch,
+  .modes {
+    margin-top: clamp(6px, 2.7vh, 19px);
+  }
   .launch {
-    grid-column: 2;
-    grid-row: 2;
-    flex-direction: column;
-    margin: 0;
-    align-self: end;
-    justify-self: end;
-    gap: 10px;
+    gap: clamp(10px, 1.9vw, 25px);
   }
   .launch .primary {
     min-height: 44px;
-    min-width: 130px;
+    min-width: clamp(112px, 16vw, 165px);
+    font-size: 15px;
   }
-  .launch .minor {
-    background: #0a2126c9;
-    border-radius: 13px;
-    padding: 4px 14px;
-    font-size: 12px;
+  .launch .watch {
+    padding-inline: 5px;
+    font-size: 13px;
   }
-  .modes {
-    grid-column: 1;
-    grid-row: 2;
-    align-self: end;
+  .switch {
+    padding: 2px;
   }
   .switch button {
-    font-size: 12px;
+    font-size: 13px;
     padding: 4px 10px;
-    min-height: 31px;
+    min-height: 40px;
   }
   .chapter {
+    min-height: 44px;
     font-size: 14px;
-    padding: 8px 0 5px;
+    gap: 9px;
+    padding: 6px 0;
+  }
+  .footnote {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 2px 0 0;
+  }
+}
+@media (max-height: 356px) and (orientation: landscape) {
+  .modes, .launch {
+    margin-top: 6px;
+  }
+  .feature h1 {
+    font-size: min(5.6vw, 10.4vh);
+  }
+  .feature h1:not(:lang(en)) {
+    font-size: min(4.1vw, 7.4vh);
+    max-width: none;
+  }
+  .chapter .number {
+    display: none;
   }
   .footnote {
     font-size: 10px;
-    line-height: 1.3;
-    margin: 4px 0 0;
+    margin: 0;
   }
 }
 @media (pointer: coarse), (max-width: 720px) {
@@ -1326,8 +1384,32 @@ input[type="range"] {
   .tabs button svg {
     width: 16px;
   }
-  .hero h1 {
-    max-width: none;
+}
+@container screen (width < 400px) {
+  .scrim.settings {
+    padding-inline: 12px;
+  }
+  .setting:has(.switch) {
+    flex-wrap: wrap;
+    gap: 7px;
+    padding-block: 10px;
+  }
+  .setting .switch {
+    margin-left: auto;
+  }
+  .setting .switch button {
+    min-height: 36px;
+    padding-inline: 6px;
+  }
+  .tabs {
+    gap: 5px;
+  }
+  .tabs button {
+    min-width: 0;
+    flex: auto;
+  }
+  .tabs button svg {
+    display: none;
   }
 }
 .result details {
@@ -1433,5 +1515,11 @@ input[type="range"] {
   .metrics div {
     padding: 0;
     border-left: 0;
+  }
+}
+@container screen (width < 360px) {
+  .panel-top h2 {
+    font-size: 22px;
+    overflow-wrap: anywhere;
   }
 }

@@ -6,7 +6,8 @@ import {
   type Scene,
 } from "./mixer.ts";
 
-type Language = "en" | "hi" | "bn";
+import type { Language } from "../languages.ts";
+import type { Foley } from "./foley.ts";
 
 function localVoice(lang: Language, actor: Actor) {
   if (!globalThis.speechSynthesis || !globalThis.SpeechSynthesisUtterance)
@@ -22,7 +23,7 @@ function localVoice(lang: Language, actor: Actor) {
   return voices[index % voices.length];
 }
 
-export function createEngine(clips: Record<string, string>) {
+export function createEngine(clips: Record<string, string>, sounds: Foley = {}) {
   let ctx: AudioContext | undefined;
   let mix: ReturnType<typeof createMixer> | undefined;
   let unlocked = false,
@@ -31,8 +32,10 @@ export function createEngine(clips: Record<string, string>) {
     enabled = true;
   let scene: Scene = "menu",
     quake = 0,
+    effects = 1,
     volume = 1;
   let line: AbortController | undefined;
+  let missingVoice = false;
   let native: SpeechSynthesisUtterance | undefined;
   let stopClip: (() => void) | undefined;
   const cache = new Map<string, AudioBuffer>();
@@ -56,7 +59,8 @@ export function createEngine(clips: Record<string, string>) {
     if (!ctx && globalThis.AudioContext) {
       try {
         ctx = new AudioContext({ latencyHint: "interactive" });
-        mix = createMixer(ctx, volume);
+        mix = createMixer(ctx, volume, sounds);
+        mix.effects(effects);
         update();
       } catch {
         void ctx?.close().catch(() => {});
@@ -137,13 +141,20 @@ export function createEngine(clips: Record<string, string>) {
       }
     }
     const voice = localVoice(lang, actor);
-    if (!voice || paused || !text.trim()) return done();
+    if (!voice || paused || !text.trim()) {
+      missingVoice = true;
+      return done();
+    }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.volume = volume;
     utterance.rate = actor === "aed" ? 0.9 : 0.98;
-    utterance.onend = utterance.onerror = done;
+    utterance.onend = done;
+    utterance.onerror = () => {
+      if (line === request) missingVoice = true;
+      done();
+    };
     native = utterance;
     mix?.duck(true);
     speechSynthesis.speak(utterance);
@@ -151,6 +162,10 @@ export function createEngine(clips: Record<string, string>) {
 
   return {
     unlock,
+    setEffects(value: number) {
+      effects = clamp(value);
+      mix?.effects(effects);
+    },
     setVolume(value: number) {
       const next = clamp(value);
       if (next === volume) return;
@@ -169,7 +184,10 @@ export function createEngine(clips: Record<string, string>) {
       paused = value;
       // Web Audio freezes clip position. System speech has a shared, global
       // pause switch, so cancel only our current utterance and leave it alone.
-      if (paused && native) stopSpeech();
+      if (paused && native) {
+        missingVoice = true;
+        stopSpeech();
+      }
       if (ctx) void (paused ? ctx.suspend() : ctx.resume()).catch(() => {});
       update();
     },
@@ -192,14 +210,17 @@ export function createEngine(clips: Record<string, string>) {
     speak(id: string, text: string, lang: Language, actor: Actor, pan = 0) {
       if (!unlocked || disposed || paused || !volume || !enabled) return;
       stopSpeech();
+      missingVoice = false;
       const request = new AbortController();
       line = request;
-      void playLine(request, id, text, lang, actor, clamp(pan, -1)).catch(() =>
-        finish(request),
-      );
+      void playLine(request, id, text, lang, actor, clamp(pan, -1)).catch(() => {
+        if (line === request) missingVoice = true;
+        finish(request);
+      });
     },
     stopSpeech,
     speaking: () => !!line,
+    needsCaptions: () => missingVoice,
     dispose() {
       if (disposed) return;
       disposed = true;

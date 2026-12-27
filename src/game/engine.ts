@@ -118,6 +118,7 @@ export function start(story: Story, mode: Mode, shockAdvised = true) {
     stage: stage as Stage,
     elapsed: 0,
     entered: 0,
+    reviewAfter: 0,
     passed: false,
     shockAdvised,
     history: [] as { action: Action; correct: boolean; at: number }[],
@@ -126,7 +127,8 @@ export function start(story: Story, mode: Mode, shockAdvised = true) {
     announcements: [opening] as Line[],
     responderAt: -1,
     manualPitch: false,
-    continuousAt: -1,
+    pitchTravel: 0,
+    lastTilt: -1,
     interruptions: [] as number[],
     lastHintAt: -10,
     gripLeg: undefined as
@@ -179,6 +181,7 @@ export function start(story: Story, mode: Mode, shockAdvised = true) {
     pressTimes: [] as number[],
     intervals: [] as number[],
     resumeCount: 0,
+    ignoredUseAt: -10,
     clearAt: -1,
     contact: false,
     gripPeak: 0,
@@ -220,23 +223,36 @@ export function quakeAmount(r: Run) {
     (0.85 + 0.15 * Math.cos(r.elapsed * 2.1))
   );
 }
-export function nearPatient(r: Run) {
-  const { x, z } = r.motor;
-  return Math.hypot(patient.x - x, patient.z - z) <= reach && x < -0.48;
+function patientPitch(r: Run, distance: number) {
+  const fall = Math.min(1, Math.max(0, (r.elapsed - 0.52) / 1.13));
+  const seated = r.restAt >= 0 ? Math.min(1, (r.elapsed - r.restAt) / 0.54) : 0;
+  const height = r.story === "arrest" ? 0.54 - fall * 1.04 : 0.595 - seated * 0.33;
+  return Math.atan2(height - (r.motor.crouched ? -0.4 : 0.82), Math.max(0.37, distance));
 }
-export function watching(r: Run) {
-  if (!nearPatient(r)) return false;
+// Use the player's look direction in either camera mode. Leave room for an
+// off-centre approach and for the automatic tilt to catch up as Arun moves.
+export function nearPatient(r: Run) {
   const { x, z, yaw, pitch } = r.motor;
   const dx = patient.x - x,
-    dz = patient.z - z;
+    dz = patient.z - z,
+    distance = Math.hypot(dx, dz);
   return (
-    dx * Math.sin(yaw) - dz * Math.cos(yaw) >= 0.46 * Math.hypot(dx, dz) &&
-    pitch > -1.16 &&
-    pitch < 0.65
+    x < -0.48 &&
+    distance <= reach &&
+    dx * Math.sin(yaw) - dz * Math.cos(yaw) >= 0.57 * distance &&
+    Math.abs(pitch - patientPitch(r, distance)) <= 0.62
   );
 }
+export const watching = nearPatient;
 export function isUnder(r: Run) {
   return r.motor.crouched && insideDesk(r.motor.x, r.motor.z, -0.125);
+}
+// Signed turn to the same opening as the desk marker, including when it is behind us.
+export function shelterBearing(r: Run) {
+  const { x, z, yaw, crouched } = r.motor;
+  if (r.mode !== "practice" || r.stage !== "shake" || !crouched || r.covered) return;
+  const turn = Math.atan2(0.04 - x, z - 0.15) - yaw;
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
 }
 export function mark(r: Run, id: Line) {
   r.announcements.push(id);
@@ -328,8 +344,7 @@ function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
     if (p.crouched && (!canStand(p) || r.stage === "shake")) {
       if (r.stage === "shake") {
         caution(r, "stand", "stay");
-        r.grip = false;
-        r.gripSince = -1;
+        releaseGrip(r);
       }
     } else {
       p.crouched = !p.crouched;
@@ -351,11 +366,10 @@ function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
     z = p.z;
   walk(p, { ...i, locked }, dt, [...obstacles(r), ...actors]);
   if (r.stage === "shake") {
-    const prev = danger(x, z),
-      next = danger(p.x, p.z);
+    const next = approachingHazard(p, i, x);
     if (next !== r.zone && next) caution(r, next, next);
     r.zone = next;
-    if ((next && !prev) || (r.covered && !isUnder(r))) {
+    if (next || (r.covered && !isUnder(r))) {
       if (!next) caution(r, "stay", "stay");
       p.x = x;
       p.z = z;
@@ -365,17 +379,21 @@ function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
   }
   // A witnessed change in posture draws the eye. Looking manually always
   // takes precedence; this never rotates the player or steers movement.
-  if (Math.abs(i.dy) > 0.1) r.manualPitch = true;
+  // Touch jitter or a mouse nudge shouldn't strand the view above Arun.
+  // Sum the signed movement over a gesture, including frame subdivisions.
+  if (!r.manualPitch && i.dy !== 0) {
+    if (r.elapsed - r.lastTilt > 0.22) r.pitchTravel = 0;
+    r.pitchTravel += i.dy;
+    r.lastTilt = r.elapsed;
+    if (Math.abs(r.pitchTravel) >= 5) r.manualPitch = true;
+  }
   if (!r.manualPitch && r.story !== "quake") {
     const dx = patient.x - p.x,
       dz = patient.z - p.z;
     const distance = Math.hypot(dx, dz);
     const ahead = (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / Math.max(0.01, distance);
-    const fall = Math.min(1, Math.max(0, (r.elapsed - 0.52) / 1.13));
-    const seated = r.restAt >= 0 ? Math.min(1, (r.elapsed - r.restAt) / 0.54) : 0;
-    const height = r.story === "arrest" ? 0.54 - fall * 1.04 : 0.595 - seated * 0.33;
     if (ahead > 0.65) {
-      const tilt = Math.atan2(height - (p.crouched ? -0.4 : 0.82), Math.max(0.37, distance));
+      const tilt = patientPitch(r, distance);
       p.pitch += (Math.max(-1.04, Math.min(0.85, tilt)) - p.pitch) * (1 - Math.exp(-dt * 6));
     }
   }
@@ -385,8 +403,17 @@ function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
     r.cues.push(p.crouched ? "crawl" : "step");
   }
 }
-function danger(x: number, z: number) {
-  return z < -1.94 && Math.abs(x + 1.9) < 0.61 ? "door" : x > 2.44 ? "glass" : "";
+function approachingHazard({ x, z, yaw }: Run["motor"], i: Input, fromX: number) {
+  const doorway = z < -1.94 && Math.abs(x + 1.9) < 0.61;
+  if (!doorway && x <= 2.44) return "";
+  // Judge the requested direction in room coordinates. At onset the motor can
+  // still be coasting toward the glass even as the player pulls away.
+  const right = i.forward * Math.sin(yaw) + i.side * Math.cos(yaw);
+  if (!doorway) return right > 0.001 ? "glass" : "";
+  const ahead = i.forward * Math.cos(yaw) - i.side * Math.sin(yaw);
+  // A sidestep into the doorway is unsafe. From inside it, either side is an exit.
+  const sideEntry = Math.abs(fromX + 1.9) >= 0.61 && right * (fromX + 1.9) < -0.001;
+  return ahead > 0.001 || sideEntry ? "door" : "";
 }
 function chooseLeg(r: Run) {
   const m = r.motor;
@@ -428,17 +455,25 @@ function alignWithDesk(r: Run, dt: number) {
     m.pitch = leg.fromPitch + (-0.134 - leg.fromPitch) * a;
   }
 }
+function releaseGrip(r: Run) {
+  r.grip = false;
+  r.gripSince = -1;
+  r.gripLeg = undefined;
+  r.progress = 0;
+}
+// Pacing for this short drill. Simulation requires the whole second half
+// under cover. Practice allows time to correct a missed or interrupted hold.
+const fullHold = (tremorStop - tremorStart) / 2;
 function quake(r: Run, i: Input) {
   const p = r.motor;
   if (r.stage === "normal") {
-    if (r.elapsed >= tremorStart) {
-      enter(r, "shake");
-      mark(r, "quake");
-      if (p.crouched) log(r, "drop");
-    }
-    return;
+    if (r.elapsed < tremorStart) return;
+    enter(r, "shake");
+    mark(r, "quake");
+    if (p.crouched) log(r, "drop");
   }
   if (r.stage === "after") {
+    r.covered = isUnder(r);
     if (i.signal || (i.use && !r.wasUse)) {
       log(r, "checkTeam");
       mark(r, "safe");
@@ -450,8 +485,7 @@ function quake(r: Run, i: Input) {
   if (inside !== r.covered) {
     r.covered = inside;
     if (!inside) {
-      r.grip = false;
-      r.gripSince = -1;
+      releaseGrip(r);
       caution(r, "stay", "stay");
       if (r.stage === "done") return;
     } else {
@@ -462,41 +496,55 @@ function quake(r: Run, i: Input) {
       r.cues.push("tap");
     }
   }
-  if (!p.crouched) coach(r, "drop");
-  else if (!inside) coach(r, "crawl");
-  else if (!i.use) coach(r, "grip", 1.05);
-  if (inside && i.use && !r.grip) {
+  if (!p.crouched) {
+    if (enteredFor(r) >= 3 && timeOf(r, "stand") === undefined)
+      caution(r, "stand", "drop", false);
+    else coach(r, "drop");
+  } else if (!inside) {
+    // Renew the existing cue if pushing against furniture after it has played.
+    if (
+      r.mode === "practice" &&
+      r.speech.id === "crawl" &&
+      r.elapsed - r.speech.at > 5 &&
+      p.speed < 0.05 &&
+      Math.hypot(i.side, i.forward) > 0.2
+    )
+      mark(r, "crawl");
+    else coach(r, "crawl");
+  } else if (!i.use) coach(r, "grip", 1.05);
+  if (inside && i.use && !r.grip && r.elapsed < tremorStop) {
     r.grip = true;
     r.gripSince = r.elapsed;
     chooseLeg(r);
     log(r, "grip");
     r.cues.push("grab");
   } else if (r.grip && !i.use && r.elapsed < tremorStop) {
-    r.grip = false;
-    r.gripSince = -1;
+    releaseGrip(r);
     caution(r, "stay", "stay");
     if (r.stage === "done") return;
   }
+  const required = r.mode === "simulation" ? fullHold : 2;
+  const held = r.grip ? Math.min(r.elapsed, tremorStop) - r.gripSince : 0;
   if (r.grip) {
-    r.gripPeak = Math.max(r.gripPeak, r.elapsed - r.gripSince);
-    r.progress = Math.max(
-      0,
-      Math.min(1, (r.elapsed - r.gripSince) / (tremorStop - r.gripSince || 1)),
-    );
+    r.gripPeak = Math.max(r.gripPeak, held);
+    r.progress = held / Math.max(required, tremorStop - r.gripSince);
   }
   if (r.elapsed >= tremorStop) {
-    if (!r.grip || !inside || r.elapsed - r.gripSince < 0.1) {
-      log(r, "late", false);
+    // An early hold that was broken already has specific feedback about the interruption.
+    const firstGrip = timeOf(r, "grip");
+    if (firstGrip === undefined || tremorStop - firstGrip < fullHold) log(r, "late", false);
+    releaseGrip(r);
+    r.latched = false;
+    if (held < required) {
       end(r, false);
       return;
     }
-    r.grip = false;
     enter(r, "after");
     mark(r, "quiet");
   }
 }
 function pain(r: Run, i: Input, dt: number) {
-  if (i.press) {
+  if (i.press && nearPatient(r)) {
     caution(r, "awake", "awake");
     if (r.stage === "done") return;
   }
@@ -537,18 +585,21 @@ function pain(r: Run, i: Input, dt: number) {
     log(r, "watch");
     mark(r, "still");
   }
-  if (r.signalAt >= 0 && r.monitored >= 4.1 && r.elapsed - r.signalAt >= 3.25 && watching(r))
+  if (r.signalAt >= 0 && r.monitored >= observationTime && r.elapsed - r.signalAt >= guideTime && watching(r))
     arrive(r);
   if (r.responderAt >= 0) handover(r);
 }
 // These intervals describe a shortened *game* sequence. No clinical timeout or
 // CPR depth is inferred. Once the AED is on, its prompts own the safety gates.
 export const walkIn = 2.45;
+export const observationTime = 4.1;
+export const guideTime = 3.25;
 function arrive(r: Run) {
   if (r.responderAt < 0) r.responderAt = r.elapsed;
 }
 function handover(r: Run) {
   if (r.elapsed - r.responderAt < walkIn) return;
+  if (r.story === "arrest" && r.mode === "simulation" && poorRhythm(r)) log(r, "pace", false);
   log(r, "handover");
   mark(r, "takeover");
   enter(r, "handover");
@@ -577,11 +628,37 @@ export function rhythm(r: Run) {
 export function goodIntervals(r: Run) {
   return r.intervals.filter((d) => d >= 0.5 - 1e-6 && d <= 0.6 + 1e-6).length;
 }
+function poorRhythm(r: Run) {
+  // Skips and extended pauses get their own feedback. Otherwise, each tap
+  // after the first in its phase contributes one interval to the debrief.
+  const before = r.pressTimes.length - r.resumeCount;
+  if (!before || !r.resumeCount || r.interruptions.length) return false;
+  // Keep the debrief's 100–120 target exact but tolerate some phone jitter
+  // before failing a whole phase for consistently erratic tapping.
+  const erratic = (gaps: number[]) =>
+    gaps.filter((gap) => gap < 0.4 - 1e-6 || gap > 0.75 + 1e-6).length * 2 > gaps.length;
+  return erratic(r.intervals.slice(0, before - 1)) || erratic(r.intervals.slice(before - 1));
+}
+const lateCheck = 10;
+function passedArrest(r: Run) {
+  if (!r.resumeCount) return false;
+  if (r.mode === "practice") return true;
+  // Separate the two active periods. Waiting for AED instructions or reading
+  // the shock prompt never counts as a pause. A missed call is covered by Mira.
+  return (
+    r.calledByPlayer &&
+    r.checkedAt - r.landedAt <= lateCheck &&
+    r.pressTimes.length > r.resumeCount &&
+    r.pressTimes[0] - (timeOf(r, "gasp") ?? 0) <= 5 &&
+    r.resumedAt < r.responderAt &&
+    !r.interruptions.length &&
+    timeOf(r, "pace") === undefined
+  );
+}
 function press(r: Run) {
   const gap = r.elapsed - r.lastTap;
   if (gap < 0.18) return;
   if (r.lastTap >= r.entered && gap < 2.5) r.intervals.push(gap);
-  if (r.continuousAt < 0 || gap > 1.5) r.continuousAt = r.elapsed;
   if (r.stage === "resume") {
     if (!r.resumeCount) {
       r.resumedAt = r.elapsed;
@@ -596,6 +673,7 @@ function press(r: Run) {
 }
 function startCheck(r: Run) {
   r.checkedAt = r.elapsed;
+  if (r.checkedAt - r.landedAt > lateCheck) log(r, "delay", false);
   r.startX = r.motor.x;
   r.startZ = r.motor.z;
   // Once Mira leaves the cabinet, her route and the device stay on one side.
@@ -608,18 +686,27 @@ function startCheck(r: Run) {
 }
 function seatRescuer(r: Run) {
   const dst = kneelPosition(r);
-  const t = Math.min(1, (r.elapsed - r.checkedAt) / 1.04);
-  const smooth = (t: number) => t * t * (3 - 2 * t);
-  // Round the feet before moving up the side of the patient.
-  const x = smooth(Math.min(1, t * 2.25)),
-    z = smooth(Math.max(0, (t - 0.2) / 0.8));
+  const age = r.elapsed - r.checkedAt;
+  const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  // A late arrival may need to cross to the free side. Round the head or
+  // feet before moving across, keeping Mira and the AED on their own side.
+  const cross = (r.startX - patient.x) * r.kneeSide < 0;
+  const around = patient.z + (r.startZ < patient.z - 0.28 ? -0.75 : 1.53);
+  const fromZ = cross ? r.startZ + (around - r.startZ) * smooth(age / 0.32) : r.startZ;
+  const x = cross ? smooth((age - 0.32) / 0.38) : smooth((age * 2.25) / 1.04);
+  const z = cross ? smooth((age - 0.7) / 0.7) : smooth((age / 1.04 - 0.2) / 0.8);
   r.motor.x = (1 - x) * r.startX + x * dst.x;
-  r.motor.z = (1 - z) * r.startZ + z * dst.z;
+  r.motor.z = (1 - z) * fromZ + z * dst.z;
   r.motor.facing = (-r.kneeSide * Math.PI) / 2;
 }
 function arrest(r: Run, i: Input, dt: number) {
   const age = enteredFor(r);
   const pressUse = i.use && !r.wasUse;
+  // Don't carry an ongoing stream of unprompted interaction taps from CPR
+  // or analysis into an AED decision. Valid button actions have no cooldown.
+  const deliberateUse = pressUse && r.elapsed - r.ignoredUseAt > 1.5;
+  if (pressUse && (r.stage === "press" || r.stage === "analyse" || !deliberateUse))
+    r.ignoredUseAt = r.elapsed;
   if (r.stage === "witness" && r.elapsed >= 1.65) {
     r.landedAt = r.elapsed;
     enter(r, "down");
@@ -654,7 +741,8 @@ function arrest(r: Run, i: Input, dt: number) {
     r.stage !== "check"
   ) {
     r.padsAt = r.elapsed;
-    mark(r, "pads");
+    // Mira's recorded encouragement presumes that the player is already pushing.
+    if (r.pressTimes.length) mark(r, "pads");
     r.cues.push("aed");
   }
   if (recognised) return;
@@ -705,20 +793,22 @@ function arrest(r: Run, i: Input, dt: number) {
     }
     // Count pauses independently. Analysis and shock are excluded because
     // the AED explicitly asks the rescuer to take their hands off the patient.
-    if (r.lastTap >= r.entered && r.elapsed - r.lastTap > 1.5 && r.continuousAt >= 0) {
-      r.continuousAt = -1;
+    if (
+      r.lastTap >= r.entered &&
+      r.elapsed - r.lastTap > 1.5 &&
+      r.interruptions.at(-1) !== r.lastTap
+    ) {
       r.interruptions.push(r.lastTap);
       if (timeOf(r, "interrupt") === undefined) log(r, "interrupt", false);
       if (r.stage === "resume") coach(r, "push", 0.6);
     }
-    if (i.press || pressUse) press(r);
+    if (i.press) press(r);
     if (r.stage === "resume") {
-      if (
-        r.continuousAt >= r.entered &&
-        r.elapsed - r.continuousAt >= 4.35 &&
-        r.elapsed - r.lastTap < 0.9
-      )
-        arrive(r);
+      // Allow time to follow the AED, then run the shortened approach on the
+      // drill clock. Keep accepting compressions right up to the handover.
+      // The longest AED restart cue is 4.207 s. Leave time to hear it and
+      // react in every language, even when the first playback starts late.
+      if (age >= 5.2) arrive(r);
       if (r.responderAt >= 0) handover(r);
     }
     return;
@@ -728,25 +818,23 @@ function arrest(r: Run, i: Input, dt: number) {
       caution(r, "touch", "clear", false);
       return;
     }
-    if (pressUse || i.signal) {
+    if (deliberateUse || i.signal) {
       r.contact = false;
       r.clearAt = r.elapsed;
-      r.continuousAt = -1;
       log(r, "clear");
       enter(r, "analyse");
       mark(r, "analyse");
     }
     return;
   }
+  if ((r.stage === "analyse" || r.stage === "shock") && i.press) {
+    r.contact = true;
+    r.clearAt = -1;
+    caution(r, "touch", "clear");
+    if (r.mode === "practice") enter(r, "clear");
+    return;
+  }
   if (r.stage === "analyse") {
-    if (i.press) {
-      caution(r, "touch", "clear");
-      if (r.mode === "practice") {
-        r.contact = true;
-        enter(r, "clear");
-      }
-      return;
-    }
     if (age > 2.9) {
       r.cues.push("aed");
       if (r.shockAdvised) {
@@ -762,11 +850,7 @@ function arrest(r: Run, i: Input, dt: number) {
     return;
   }
   if (r.stage === "shock") {
-    if (i.press) {
-      caution(r, "touch", "clear");
-      return;
-    }
-    if (pressUse && !r.contact && r.clearAt >= 0) {
+    if (deliberateUse && !r.contact && r.clearAt >= 0) {
       log(r, "shock");
       r.cues.push("aed");
       enter(r, "resume");
@@ -780,7 +864,8 @@ export function advance(r: Run, input: Input, dt: number, actors: readonly Obsta
   r.elapsed += dt;
   if (r.hintUntil < r.elapsed) r.hint = "";
   if (r.stage === "handover") {
-    if (enteredFor(r) > (r.story === "quake" ? 4.28 : 3.2)) end(r, true);
+    if (enteredFor(r) > (r.story === "quake" ? 4.28 : 3.2) && r.elapsed >= r.reviewAfter)
+      end(r, r.story !== "arrest" || passedArrest(r));
     return;
   }
   if (motionControls(r)) locomotion(r, input, dt, actors);

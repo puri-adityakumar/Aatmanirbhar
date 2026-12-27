@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fittings, print, seeded } from "./build.js";
 import { planter } from "./garden.js";
 
@@ -37,6 +38,55 @@ function plan(c, x, y, scale, night) {
   c.restore();
 }
 
+// Elevation study for the little card model on the shelf. Use the same
+// three bays, clay screen and shaded central tree in both printed scales.
+function courtyard(c, x, y, width) {
+  c.save();
+  c.translate(x, y);
+  c.scale(width / 420, width / 420);
+  const rect = (color, ...p) => {
+    c.fillStyle = color;
+    c.fillRect(...p);
+  };
+  const disc = (color, x, y, r) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  };
+  rect("#acc6bc", 0, 0, 420, 189);
+  disc("#fff0b5", 317, 64, 43);
+  for (let i = 0; i < 19; i++) disc("#799c82", 22 * i, 150 + 11 * Math.sin(i * 8), 34);
+  rect("#c39d74", 0, 189, 420, 24);
+  rect("#425c5a", 35, 92, 350, 97);
+  rect("#284747", 35, 92, 350, 32);
+  for (let i = 0; i < 18; i++) rect("#bcaf8c", 37 + i * 20, 116, 2, 72);
+  rect("#d4734d", 35, 92, 103, 97);
+  for (let row = 0; row < 9; row++)
+    for (let col = 0; col < 10; col++)
+      rect("#7a412b", 38 + 9.5 * col + 4 * (row % 2), 99 + 10 * row, 6, 6);
+  for (const x of [33, 138, 263, 379]) rect("#ffe3b1", x, 92, 8, 97);
+  for (const x of [23, 248]) {
+    rect("#ffefc8", x, 80, 148, 12);
+    rect("#a05536", x, 91, 148, 5);
+  }
+  rect("#ffe2b5", 24, 189, 372, 5);
+  rect("#764735", 188, 194, 67, 5);
+  rect("#764735", 180, 200, 83, 4);
+  rect("#835133", 204, 74, 7, 115);
+  for (const [x, y, r] of [
+    [173, 80, 35],
+    [240, 78, 38],
+    [196, 66, 41],
+    [225, 50, 30],
+  ]) {
+    disc("#2d6353", x, y, r);
+    disc("#558262", x - 7, y - 9, r * 0.87);
+    disc("#a0aa58", x - 14, y - 20, r * 0.57);
+  }
+  c.restore();
+}
+
 function screen(night) {
   return (c, w, h) => {
     c.scale(w / 640, h / 362);
@@ -53,8 +103,12 @@ function screen(night) {
       rect(swatches[j % 6], 11, 46 + j * 18, 8, 8);
       rect("#8aa6a2", 27, 48 + j * 18, 55 - (j % 4) * 7, 4);
     }
-    if (!night) rect("#e3d6bf", 133, 47, 472, 276);
-    plan(c, 184, 68, 0.91, night);
+    if (night) plan(c, 184, 68, 0.91, true);
+    else {
+      rect("#f5eddc", 133, 47, 472, 276);
+      courtyard(c, 154, 66, 430);
+      for (let i = 0; i < 6; i++) rect(swatches[i], 455 + i * 22, 293, 18, 12);
+    }
     c.fillStyle = night ? "#84b4b8" : ink;
     c.font = "bold 12px sans-serif";
     c.fillText(night ? "01   /   FLOOR PLAN" : "02   /   COURTYARD", 154, 305);
@@ -79,9 +133,15 @@ function pinboard(c, w, h) {
     c.save();
     c.translate(x, y);
     c.rotate(angle);
-    rect("#192e2d66", 4, 8, width, height);
+    rect("#10202147", 6, 10, width, height);
+    rect("#10202170", 3, 5, width, height);
     rect(color, 0, 0, width, height);
     draw?.();
+    const curl = c.createLinearGradient(width - 34, height - 34, width, height);
+    curl.addColorStop(0, "#b5854b00");
+    curl.addColorStop(0.72, "#856d5438");
+    curl.addColorStop(1, "#fffff0b0");
+    rect(curl, 0, 0, width, height);
     c.fillStyle = "#ad432c";
     c.beginPath();
     c.arc(width / 2, 11, 6, 0, 2 * Math.PI);
@@ -90,6 +150,14 @@ function pinboard(c, w, h) {
   }
   pin(62, 65, 442, 302, -0.027, "#fff3db", () => {
     plan(c, 30, 36, 0.95, false);
+    c.strokeStyle = "#bf5336";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(201, 181, 52, 41, -0.23, 0, Math.PI * 2);
+    c.moveTo(239, 209);
+    c.lineTo(290, 252);
+    c.lineTo(357, 252);
+    c.stroke();
     rect(ink, 21, 274, 83, 6);
     rect(ink, 387, 274, 34, 6);
   });
@@ -97,13 +165,10 @@ function pinboard(c, w, h) {
     c.fillStyle = ink;
     c.font = "bold 20px sans-serif";
     c.fillText("COURTYARD", 22, 47);
-    rect("#ccac76", 22, 68, 224, 148);
-    for (let i = 0; i < 4; i++) {
-      rect("#f5d799", 33 + i * 51, 92, 47, 120);
-      rect("#497576", 39 + i * 51, 111, 35, 101);
-      rect("#a66c48", 39 + i * 51, 111, 35, 9);
-    }
-    for (let i = 0; i < 15; i++) rect(ink, 22, 245 + i * 6, 146 + rng() * 66, 1.5);
+    courtyard(c, 22, 66, 224);
+    plan(c, 31, 207, 0.51, false);
+    rect(ink, 21, 348, 85, 4);
+    rect(ink, 215, 348, 29, 4);
   });
   for (let i = 0; i < 6; i++)
     pin(852 + (i % 3) * 92, 75 + Math.floor(i / 3) * 106, 76, 91, rng() * 0.1 - 0.05, cream, () =>
@@ -128,24 +193,34 @@ function pinboard(c, w, h) {
     );
 }
 
+// A single footprint shader per surface. The kit supplies an XY plane
+// turned flat around X, so increasing desk Z goes towards negative local Y.
+function footprints(desk, kit, points, ...settings) {
+  const shade = kit.contact(desk, 0, 0, ...settings);
+  const tile = shade.geometry;
+  shade.geometry = mergeGeometries(points.map(([x, z]) => tile.clone().translate(x, -z, 0)));
+}
+
 export function workstation(scene, k, r) {
   const desk = k.group(0.05, 0, 2.96, Math.PI);
   const oak = fittings(desk, k.matWood);
   const gear = fittings(desk, k.std("#ffffff", 0.54, 0.12));
   const { box, drum } = gear;
   k.box(desk, k.matWood, 1.9, 0.051, 0.75, 0, -0.0255, 0, 0.004);
+  const feet = [];
   // The lowest apron is at -.107, leaving .643 m from the carpet.
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
       const x = side * 0.889,
         z = end * 0.314;
       oak.box(0xffffff, 0.087, 0.699, 0.087, x, -0.4005, z);
-      k.contact(desk, x, z, 0.23, 0.23, 0.56, 6, -0.749);
+      feet.push([x, z]);
     }
     oak.box(0xffffff, 0.057, 0.056, 0.575, side * 0.889, -0.079, 0);
     oak.box(0xffffff, 1.734, 0.056, 0.047, 0, -0.079, side * 0.314);
   }
   oak.finish();
+  footprints(desk, k, feet, 0.23, 0.23, 0.56, 6, -0.749);
   k.contact(desk, 0, 0, 2.36, 1.18, 0.47, 5, -0.748);
   const board = k.group(0.05, 1.116, r.back - 0.028, Math.PI);
   k.box(board, k.matWood, 2.38, 0.964, 0.045, 0, 0, 0, 0.003);
@@ -182,9 +257,17 @@ export function workstation(scene, k, r) {
     gear.rod(ink, 0.005, [x + 0.111, 0.012, -0.37], [x + 0.111, 0.052, -0.47]);
     box(cream, 0.142, 0.086, 0.018, x + 0.111, 0.052, -0.48);
     box(graphite, 0.034, 0.04, 0.023, x + 0.111, 0.052, -0.463);
-    k.contact(desk, x, -0.177, 0.354, 0.243, 0.53, 5);
   }
-  // Pencil pot, half-full stoneware tumbler and a pair of clothbound journals.
+  footprints(
+    desk,
+    k,
+    monitors.map((monitor) => [monitor.position.x, -0.177]),
+    0.354,
+    0.243,
+    0.53,
+    5,
+  );
+  // Pencil pot, filter coffee in a metal tumbler and saucer, clothbound journals.
   drum("#b45232", 0.046, 0.104, -0.012, 0.052, -0.116);
   drum("#4b251d", 0.04, 0.002, -0.012, 0.104, -0.116);
   for (let i = -2; i <= 2; i++)
@@ -194,8 +277,13 @@ export function workstation(scene, k, r) {
       [-0.012, 0.062, -0.116],
       [-0.012 + i * 0.021, 0.181 + i * 0.007, -0.107 - i * 0.012],
     );
-  drum("#ecba66", 0.039, 0.104, -0.074, 0.052, 0.066);
-  drum("#482b1f", 0.035, 0.002, -0.074, 0.104, 0.066);
+  drum("#ab8560", 0.052, 0.022, 0.013, 0.011, 0.079);
+  drum("#f7d68a", 0.055, 0.004, 0.013, 0.023, 0.079);
+  drum("#665041", 0.05, 0.002, 0.013, 0.026, 0.079);
+  drum("#c8ac80", 0.032, 0.071, 0.013, 0.061, 0.079);
+  drum("#ffe3a6", 0.037, 0.007, 0.013, 0.098, 0.079);
+  drum("#864c2c", 0.032, 0.002, 0.013, 0.102, 0.079);
+  drum("#be8051", 0.026, 0.002, 0.013, 0.103, 0.079);
   for (let j = 0; j < 2; j++) {
     const yaw = j ? -0.1 : 0.03;
     box(cream, 0.128, 0.021, 0.187, 0.808, 0.013 + j * 0.025, -0.108, yaw);
@@ -287,6 +375,7 @@ export function library(scene, k, r) {
           box("#3d463f", 0.144, 0.068, 0.009, cx, cy, 0.42);
           box(cream, 0.122, 0.045, 0.009, cx, cy, 0.426);
           box(ink, 0.074, 0.005, 0.003, cx, cy, 0.432);
+          box(swatches[j + 2 * row], 0.011, 0.044, 0.002, cx - 0.055, cy, 0.432);
         }
       } else {
         let cursor = start;
@@ -311,6 +400,25 @@ export function library(scene, k, r) {
     for (const y of [0.541, 0.574])
       box(swatches[i], 0.34, 0.003, 0.232, -0.63, y + i * 0.035, 0.23, yaw);
   }
+  // Chipboard massing study. The roof is split around a retained tree,
+  // with the terracotta jaali set back from the edge of the slab.
+  box("#a98158", 0.623, 0.016, 0.36, 0, 0.548, 0.236);
+  box("#c0bb93", 0.615, 0.003, 0.35, 0, 0.557, 0.236);
+  box(cream, 0.542, 0.011, 0.254, 0, 0.564, 0.201);
+  box("#28494a", 0.508, 0.126, 0.12, 0, 0.632, 0.151);
+  for (const x of [-0.25, -0.098, 0.084, 0.244]) box(cream, 0.013, 0.125, 0.014, x, 0.632, 0.301);
+  for (const x of [-0.16, 0.16]) {
+    box("#a45e40", 0.219, 0.007, 0.25, x, 0.698, 0.202);
+    box("#f8edd8", 0.22, 0.015, 0.252, x, 0.709, 0.202);
+  }
+  for (let i = 0; i < 8; i++) {
+    box("#bc6741", 0.008, 0.126, 0.013, -0.235 + i * 0.0175, 0.632, 0.283);
+    box("#cc7d50", 0.139, 0.006, 0.009, -0.174, 0.578 + i * 0.015, 0.292);
+  }
+  box("#875937", 0.009, 0.16, 0.009, 0, 0.649, 0.274);
+  books.drum("#6b854f", 0.041, 0.036, 0.018, 0.743, 0.274);
+  books.drum("#91a558", 0.036, 0.032, -0.026, 0.735, 0.277);
+  books.drum("#abbb67", 0.03, 0.034, -0.006, 0.764, 0.27);
   books.drum(ink, 0.219, 0.066, 0.053, 1.462, 0.045, [Math.PI / 2, 0, 0]);
   print(
     shelf,

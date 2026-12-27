@@ -13,6 +13,18 @@ function basis(y, z) {
   );
 }
 
+// Keep the original phone centre in eye space. The wrist is offset behind
+// the glass so that the thumb and three fingers can wrap around the bezel.
+const phoneWrist = v(0.056, -0.035, 0.014);
+const phoneOffset = v(phoneWrist.y, phoneWrist.x, phoneWrist.z - 0.042);
+const pressTravel = 0.032;
+const stackThumb = [false, true].map((upper) => {
+  const first = basis(v(-0.83, 0.67, upper ? -0.17 : 0.05), v(-0.9, 0, 1));
+  const second = basis(v(-0.65, 0.76, 0.03), v(-1, 0, 0.74));
+  const third = basis(v(-0.35, 0.93, -0.15), v(-1, 0, 0.52));
+  return [first, first.clone().invert().multiply(second), second.invert().multiply(third)];
+});
+
 function target(side, pose, aspect, phase, power, t, still) {
   const r = side === 1,
     s = side;
@@ -46,12 +58,12 @@ function target(side, pose, aspect, phase, power, t, still) {
     curl = grip ? 0.45 + 0.5 * power : 0.03 + 0.28 * lift;
     spread = grip ? 0.1 : 1;
   } else if (pose === "compress") {
-    p.set(s * 0.064, r ? -0.048 : -0.072, -0.49 - 0.056 * power + (r ? 0.039 : 0));
-    y.set(-s, r ? 0.38 : 0.52, 0.017);
-    z.set(0, 0.17, 1);
-    elbow.set(s * 0.34, -0.315, -0.08);
-    curl = r ? 0.12 : 0.024;
-    spread = 0.57;
+    // Stack the heels over the aim point. Both wrists descend together,
+    // with the fingers raised clear of the training insert.
+    p.set(0.006 + s * 0.014, -0.031 + s * 0.003, -0.625 - pressTravel * power + (r ? 0.035 : 0));
+    y.set(-0.24 - s * 0.048, 1, 0.16 - 0.028 * power);
+    z.set(0, -0.16, 1);
+    elbow.set(s * 0.205, -0.263, -0.19);
   } else if ((pose === "reach" || pose === "check") && r) {
     const tap = pose === "check" && !still ? Math.pow(Math.max(0, Math.sin(t * 6.8)), 2) : 0;
     p.set(0.09 * width, -0.097, -0.405 - 0.031 * tap);
@@ -70,7 +82,7 @@ function target(side, pose, aspect, phase, power, t, still) {
     const rot = new T.Quaternion().setFromEuler(new T.Euler(-0.24, -0.17, 0.07 + 0.014 * breath));
     y.set(-1, 0, 0).applyQuaternion(rot);
     z.set(0, 0, -1).applyQuaternion(rot);
-    p.set(0.065, -0.036, 0.021)
+    p.copy(phoneWrist)
       .applyQuaternion(rot)
       .add(v(-0.009, -0.011 + 0.002 * breath, -0.298));
     elbow.set(0.222, -0.29, -0.11);
@@ -79,23 +91,46 @@ function target(side, pose, aspect, phase, power, t, still) {
   return { p, rotation: basis(y, z), elbow, curl, spread };
 }
 
-function poseFingers(rig, curl, spread, telephone, t, still, a) {
+function poseFingers(rig, curl, spread, pose, t, still, a) {
+  const telephone = pose === "phone" && rig.mesh.scale.x > 0;
+  const stack = pose === "compress";
+  const upper = rig.mesh.scale.x > 0;
   for (const [i, [base, mid, tip]] of rig.fingers.entries()) {
     const c = curl * (0.91 + 0.052 * i);
-    const bend = telephone ? [0.143, 0.12, 0.16, 0.23][i] : 0.028 + c * 1.14;
-    const out = spread * [0.177, 0.033, -0.093, -0.237][i];
+    let bend = 0.028 + c * 1.14,
+      flex = c * 1.59,
+      end = c * 1.14;
+    let out = spread * [0.177, 0.033, -0.093, -0.237][i];
+    if (telephone) {
+      bend = [0.29, 0.29, 0.32, 0.33][i];
+      flex = [1.43, 1.6, 1.5, 1.24][i];
+      end = [1.04, 1.16, 1.08, 0.99][i];
+      if (i === 3) out = -0.56;
+    } else if (stack) {
+      // The top fingers flex between the raised fingers of the lower hand.
+      bend = upper ? [0.034, -0.03, 0.039, 0.235][i] : -0.28;
+      flex = upper ? 0.96 : 0.05;
+      end = upper ? 0.58 : 0.29;
+      out = upper ? [0.438, 0.131, -0.13, -0.374][i] : [0.374, 0.142, -0.098, -0.386][i];
+    }
     base.rotation.x += (-bend - base.rotation.x) * a;
     base.rotation.z += (out - base.rotation.z) * a;
-    mid.rotation.x += (-(telephone ? 1.9 : c * 1.59) - mid.rotation.x) * a;
-    tip.rotation.x += (-(telephone ? 1.14 : c * 1.14) - tip.rotation.x) * a;
+    mid.rotation.x += (-flex - mid.rotation.x) * a;
+    mid.rotation.z += ((stack ? -out * 0.146 : 0) - mid.rotation.z) * a;
+    tip.rotation.x += (-end - tip.rotation.x) * a;
   }
   const [base, mid, tip] = rig.thumb;
+  if (stack) {
+    const rotations = stackThumb[upper ? 1 : 0];
+    for (const [i, joint] of rig.thumb.entries()) joint.quaternion.slerp(rotations[i], a);
+    return;
+  }
   if (telephone) {
     const touch = still ? 0 : Math.sin(t * 3.9);
     const nail = v(-0.37, 0, -1);
-    const one = basis(v(-12, 0, -30), v(-1, 0, 0));
-    const two = basis(v(4, 24, -6), nail);
-    const three = basis(v(14 + touch * 3, 26, 3 + touch * 2), nail);
+    const one = basis(v(-18, -15, -30), v(-1, 0, 0));
+    const two = basis(v(0, 23, -21), nail);
+    const three = basis(v(12 + touch * 2, 26, 4 + touch), nail);
     base.quaternion.slerp(one, a);
     mid.quaternion.slerp(one.clone().invert().multiply(two), a);
     tip.quaternion.slerp(two.invert().multiply(three), a);
@@ -113,6 +148,31 @@ function poseFingers(rig, curl, spread, telephone, t, still, a) {
   tip.rotation.x += (-0.16 - curl * 0.64 - tip.rotation.x) * a;
 }
 
+function palmShadow() {
+  const geometry = new T.PlaneGeometry(0.228, 0.24, 16, 16);
+  const { position } = geometry.attributes;
+  const colors = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i),
+      y = position.getY(i);
+    const heel = Math.hypot(x / 0.082, (y + 0.021) / 0.081);
+    const palm = Math.hypot(x / 0.112, y / 0.118);
+    const alpha =
+      0.66 * Math.max(0, 1 - heel * heel) ** 2 + 0.34 * Math.max(0, 1 - palm * palm) ** 2;
+    colors.push(0.046, 0.018, 0.013, alpha);
+  }
+  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  return new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+}
+
 /**
  * Attach root to the perspective camera and call update once per frame.
  * For a depth-independent view, use a second camera at the origin with the
@@ -126,10 +186,15 @@ export function createHands() {
   const rigs = [hand(-1), hand(1)];
   const elbows = [v(), v()];
   const device = phone();
-  root.add(...rigs.map((r) => r.mesh), device);
+  const shadow = palmShadow();
+  const overlap = shadow.clone();
+  overlap.scale.set(0.86, 0.92, 1);
+  overlap.rotation.x = 0.16;
+  root.add(...rigs.map((r) => r.mesh), device, shadow, overlap);
   const screenRotation = basis(v(-1, 0, 0), v(0, 0, -1));
   let first = true,
-    shown = false;
+    shown = false,
+    previousPress = 0;
   function update({
     pose = "idle",
     time = 0,
@@ -146,24 +211,27 @@ export function createHands() {
     const swap = !first && !reduced && shown !== (pose === "phone");
     const f = Math.tan(degToRad(65 / 2)) / Math.tan(degToRad(fov / 2));
     root.scale.set(1, 1, f);
+    const power = clamp(amount, 0, 1);
     let visible = false;
     for (const [i, rig] of rigs.entries()) {
       const side = i * 2 - 1;
       const { mesh, arm } = rig;
       const stow = swap && i === 1;
-      const tel = (stow ? shown : pose === "phone") && i === 1;
       const targetPose = stow ? (shown ? "phone" : "idle") : pose;
       const { p, rotation, elbow, curl, spread } = target(
         side,
         targetPose,
         aspect,
         phase,
-        clamp(amount, 0, 1),
+        power,
         time,
         reduced,
       );
       if (stow) p.y = -0.48;
       const articulate = mesh.position.y < -0.406 ? 1 : a;
+      // Only smooth the approach. The two heels follow the same beat as
+      // the chest, including recoil, regardless of the frame rate.
+      if (targetPose === "compress") mesh.position.z -= pressTravel * (power - previousPress);
       mesh.position.lerp(p, a);
       mesh.quaternion.slerp(rotation, articulate);
       // Project the elbow into the mirrored hand frame so the forearm can
@@ -176,17 +244,28 @@ export function createHands() {
         .normalize();
       axis.x *= side;
       arm.quaternion.setFromUnitVectors(v(0, 1, 0), axis);
-      poseFingers(rig, curl, spread, tel, time, reduced, articulate);
+      poseFingers(rig, curl, spread, targetPose, time, reduced, articulate);
       mesh.visible = mesh.position.y > -0.435;
       visible ||= mesh.visible;
     }
+    // The hand overlay has its own depth buffer, so fade the soft contact
+    // footprint as soon as the rescuer lifts clear of the patient.
+    previousPress = pose === "compress" ? power : 0;
+    const left = rigs[0].mesh;
+    overlap.visible = shadow.visible = pose === "compress" && left.position.y > -0.092;
+    shadow.position.copy(left.position);
+    shadow.position.y += 0.04;
+    shadow.position.z -= 0.029;
+    overlap.position.copy(rigs[1].mesh.position);
+    overlap.position.x -= 0.014;
+    overlap.position.y += 0.053;
+    overlap.position.z -= 0.008;
+    shadow.material.opacity =
+      T.MathUtils.smoothstep(left.position.y, -0.092, -0.034) * (0.59 + 0.18 * power);
     if (!swap || rigs[1].mesh.position.y < -0.412) shown = pose === "phone";
     const right = rigs[1].mesh;
     device.visible = shown && right.position.y > -0.41;
-    device.position
-      .set(-0.036, 0.065, -0.021)
-      .applyQuaternion(right.quaternion)
-      .add(right.position);
+    device.position.copy(phoneOffset).applyQuaternion(right.quaternion).add(right.position);
     device.quaternion.copy(right.quaternion).multiply(screenRotation);
     root.visible = visible;
     first = false;

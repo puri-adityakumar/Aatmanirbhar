@@ -1,3 +1,5 @@
+import { createFoley, type Foley } from "./foley.ts";
+
 export type Scene = "menu" | "quake" | "pain" | "arrest" | "review";
 export type Cue =
   | "step"
@@ -17,7 +19,7 @@ const vary = (low: number, high: number) => low + Math.random() * (high - low);
 export const clamp = (value: number, min = 0) =>
   Number.isFinite(value) ? Math.max(min, Math.min(1, value)) : 0;
 
-export function createMixer(ctx: AudioContext, volume = 1) {
+export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
   function gain(output: AudioNode, value = 1) {
     const node = ctx.createGain();
     node.gain.value = value;
@@ -50,9 +52,11 @@ export function createMixer(ctx: AudioContext, volume = 1) {
   });
   const master = gain(ctx.destination, volume);
   ceiling.connect(master);
-  const world = gain(ceiling);
+  const effects = gain(ceiling);
+  const world = gain(effects);
   const room = gain(world, 0);
   const tremor = gain(world, 0);
+  const foley = createFoley(ctx, sounds, { world, room, tremor });
 
   // One shared noise source buffer, read at different positions and speeds.
   const air = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
@@ -92,10 +96,10 @@ export function createMixer(ctx: AudioContext, volume = 1) {
     src.start(0, vary(0, 5));
   }
   // Distant ventilation, diffuse upper air, then two independent structural resonances.
-  bed(room, -0.54, 210, 0.115, 0.91);
-  bed(room, 0.62, 730, 0.045, 1.04);
-  bed(tremor, -0.15, 62, 1.12, 0.79);
-  bed(tremor, 0.24, 124, 0.46, 0.96);
+  bed(room, -0.54, 210, 0.054, 0.91);
+  bed(room, 0.62, 730, 0.018, 1.04);
+  bed(tremor, -0.15, 62, 0.88, 0.79);
+  bed(tremor, 0.24, 124, 0.32, 0.96);
 
   // Short impacts share a panner and audio-clock origin across their layers.
   function event(bus: AudioNode, pan: number) {
@@ -157,8 +161,11 @@ export function createMixer(ctx: AudioContext, volume = 1) {
     const moving = name === "step" || name === "crawl";
     if (moving) foot *= -1;
     // Keep the metronome and device cues clear of dialogue ducking.
-    const bus = moving || name === "drop" || name === "grab" ? world : ceiling;
-    const { ring, rustle } = event(bus, pan ?? (moving ? foot * 0.16 : 0));
+    const bus = moving || name === "drop" || name === "grab" ? world : effects;
+    const direction = pan ?? (moving ? foot * 0.16 : 0);
+    const natural = foley.action(name, direction);
+    if (natural && moving) return;
+    const { ring, rustle } = event(bus, direction);
     switch (name) {
       case "step":
         rustle(vary(145, 205), 0.86, 0.22);
@@ -170,19 +177,19 @@ export function createMixer(ctx: AudioContext, volume = 1) {
         rustle(188, 0.48, 0.16, 0.13);
         break;
       case "drop":
-        rustle(810, 0.23, 0.42, 0, 0.08);
+        if (!natural) rustle(810, 0.23, 0.42, 0, 0.08);
         rustle(130, 1.15, 0.4, 0.14);
         ring(103, 0.058, 0.26, 0.14, 58);
         break;
       case "grab":
-        rustle(620, 0.34, 0.19);
+        if (!natural) rustle(620, 0.34, 0.19);
         ring(270, 0.047, 0.11, 0, 186);
         rustle(1150, 0.095, 0.14, 0.058);
         break;
       case "press":
         rustle(220, 0.85, 0.22, 0, 0.012);
         ring(135, 0.068, 0.18, 0, 78);
-        rustle(750, 0.12, 0.21, 0.09, 0.028);
+        if (!natural) rustle(750, 0.12, 0.21, 0.09, 0.028);
         break;
       case "tick":
         ring(890, 0.092, 0.096);
@@ -256,6 +263,7 @@ export function createMixer(ctx: AudioContext, volume = 1) {
     }
     scene = next;
     amount = shaking;
+    foley.scene(scene === "quake", amount > 0);
     room.gain.setTargetAtTime(
       { menu: 0.72, quake: 0.86, pain: 0.55, arrest: 0.38, review: 0 }[scene],
       ctx.currentTime,
@@ -301,6 +309,8 @@ export function createMixer(ctx: AudioContext, volume = 1) {
     play,
     volume: (level: number) =>
       master.gain.setTargetAtTime(level, ctx.currentTime, 0.012),
+    effects: (level: number) =>
+      effects.gain.setTargetAtTime(level, ctx.currentTime, 0.012),
     duck: (active: boolean) =>
       world.gain.setTargetAtTime(
         active ? 0.35 : 1,
@@ -309,6 +319,7 @@ export function createMixer(ctx: AudioContext, volume = 1) {
       ),
     dispose() {
       clearTimeout(timer);
+      foley.dispose();
       master.disconnect();
       void ctx.close().catch(() => {});
     },

@@ -1,7 +1,9 @@
 import "./style.css";
 import { createOffice } from "./office.js";
 import { controls } from "./controls.ts";
-import { text, languages, type Language } from "./copy.ts";
+import { text } from "./copy.ts";
+import { isLanguage } from "./languages.ts";
+import { playFilm } from "./ui/film.ts";
 import {
   start,
   advance,
@@ -40,7 +42,7 @@ let frame = 0,
   previous = 0,
   menuTime = 0,
   dirty = true;
-let returnFocus: HTMLElement | null = null;
+let returnFocus = "";
 const rotation = document.createElement("section");
 rotation.className = "rotation";
 rotation.hidden = true;
@@ -78,6 +80,7 @@ const input = controls(canvas, {
 
 function refreshAudio() {
   sound.setVoice(p.voice);
+  sound.setEffects(p.effects);
   sound.setVolume(p.muted ? 0 : p.volume);
 }
 function schedule() {
@@ -126,7 +129,7 @@ function draw(now: number) {
     const caption = lines.advance(run, p.language);
     const who = caption && run.elapsed < caption.voiceUntil ? caption.actor : null;
     room.draw(run, false, p, dt, run.elapsed, who);
-    hud?.refresh(run, caption, room.marker(run), held);
+    hud?.refresh(run, caption, room.marker(run), held, sound.needsCaptions());
     schedule();
   } else if (screen === "home") {
     menuTime += dt;
@@ -137,7 +140,21 @@ function draw(now: number) {
     room.draw(run, false, p, 0, run.elapsed, null);
   }
 }
+function focusKey(root: HTMLElement) {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || !root.contains(el)) return "";
+  const { do: action, change, value } = el.dataset;
+  if (change) return `[data-change="${change}"]`;
+  if (!action) return "";
+  return `[data-do="${action}"]` + (value ? `[data-value="${value}"]` : "");
+}
+function focusWithin(root: HTMLElement, selector: string) {
+  const target = selector && root.querySelector<HTMLElement>(selector);
+  if (target) target.focus({ preventScroll: true });
+  return !!target;
+}
 function render() {
+  const focus = focusKey(page);
   document.documentElement.lang = p.language;
   document.documentElement.classList.toggle("reduced", p.reduced);
   document.title = text[p.language].name + " · " + text[p.language].stories[p.story].short;
@@ -148,21 +165,27 @@ function render() {
     page.innerHTML = screen === "home" ? title(p, !!room, loadingFailed) : debrief(run, p);
   }
   if (modal) renderModal();
+  else if (focus) focusWithin(page, focus);
   invalidate();
 }
 function renderModal() {
+  const focus = focusKey(dialog);
+  const panelScroll = dialog.querySelector(".panel")?.scrollTop ?? 0;
+  dialog.querySelector("video")?.pause();
   page.inert = !!modal;
   dialog.innerHTML = modal ? panel(modal, p, tab) : "";
   if (modal) {
     const win = dialog.querySelector<HTMLElement>('[role="dialog"]')!;
-    win.focus({ preventScroll: true });
+    if (!focusWithin(dialog, focus)) win.focus({ preventScroll: true });
+    else win.scrollTop = panelScroll;
+    if (modal === "film") playFilm(dialog, p.story);
   } else {
-    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
-    returnFocus = null;
+    focusWithin(page, returnFocus);
+    returnFocus = "";
   }
 }
 function openPanel(kind: Panel) {
-  if (!modal) returnFocus = document.activeElement as HTMLElement;
+  if (!modal) returnFocus = focusKey(page);
   if (kind === "help") helpFromSettings = modal === "settings";
   if (kind === "settings" && modal !== "help") tab = "display";
   modal = kind;
@@ -180,7 +203,7 @@ function resume() {
   closePanel();
   input.wakeGrip();
   sound.setPaused(false);
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  if (screen === "game" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   invalidate();
 }
 function back() {
@@ -259,13 +282,24 @@ function sibling(s: Story, n = 1) {
 }
 function menuKey(code: string) {
   if (!room || !rotation.hidden) return false;
+  const focused = document.activeElement instanceof HTMLButtonElement
+    ? document.activeElement.dataset.do : "";
+  const step = code === "ArrowLeft" ? -1 : code === "ArrowRight" ? 1 : 0;
+  if (step && (focused === "view" || focused === "quality" || focused === "mode")) {
+    const group = Array.from(app.querySelectorAll<HTMLButtonElement>(`button[data-do="${focused}"]`));
+    const index = group.indexOf(document.activeElement as HTMLButtonElement);
+    const next = group[(index + step + group.length) % group.length];
+    next.focus();
+    next.click();
+    return true;
+  }
   if (modal) {
     if (modal === "pause") {
       const items = [...dialog.querySelectorAll<HTMLButtonElement>(".pause-actions button")];
       const selected = items.indexOf(document.activeElement as HTMLButtonElement);
       if (code === "ArrowDown" || code === "ArrowUp") {
         const inc = code === "ArrowDown" ? 1 : -1;
-        items[((selected === -1 ? 0 : selected) + inc + items.length) % items.length].focus();
+        items[(selected < 0 && inc < 0 ? items.length - 1 : selected + inc + items.length) % items.length].focus();
         return true;
       }
       if (selected < 0 && (code === "Enter" || code === "Space")) {
@@ -277,6 +311,7 @@ function menuKey(code: string) {
       const tabs: Tab[] = ["display", "sound", "input"];
       tab = tabs[(tabs.indexOf(tab) + (code === "ArrowRight" ? 1 : 2)) % 3];
       renderModal();
+      focusWithin(dialog, '.tabs [aria-pressed="true"]');
       return true;
     }
     return false;
@@ -286,10 +321,12 @@ function menuKey(code: string) {
       p.mode = p.mode === "practice" ? "simulation" : "practice";
       savePreferences(p);
       render();
+      if (focused === "mode") focusWithin(page, '.modes [aria-pressed="true"]');
       return true;
     }
     if (code === "ArrowRight" || code === "ArrowLeft") {
       select(sibling(p.story, code === "ArrowLeft" ? -1 : 1));
+      if (focused === "story") focusWithin(page, '.chapter[aria-pressed="true"]');
       return true;
     }
     if (/^Digit[123]$/.test(code)) {
@@ -359,6 +396,7 @@ app.addEventListener("click", (e) => {
       sound.cue("tap");
       break;
     case "settings":
+    case "film":
     case "help":
     case "pause":
       openPanel(action);
@@ -374,7 +412,6 @@ app.addEventListener("click", (e) => {
       break;
     case "view":
       if (!value || value !== p.view) toggleView();
-      button.blur();
       break;
     case "quality":
       p.quality = value as typeof p.quality;
@@ -388,10 +425,9 @@ app.addEventListener("input", (e) => {
   const el = e.target as HTMLInputElement;
   const kind = el.dataset.change;
   if (!kind) return;
-  if (kind === "language" && Object.hasOwn(languages, el.value)) {
-    p.language = el.value as Language;
-    lines.clear();
-  } else if (kind === "sensitivity" || kind === "volume") {
+  if (kind === "language" && isLanguage(el.value)) {
+    p.language = el.value;
+  } else if (kind === "sensitivity" || kind === "volume" || kind === "effects") {
     p[kind] = Number(el.value);
     if (kind === "volume") p.muted = false;
     el.parentElement!.querySelector("output")!.textContent = Math.round(p[kind] * 100) + "%";
@@ -410,7 +446,7 @@ document.addEventListener("visibilitychange", () => {
 });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Tab" || !modal) return;
-  const items = [...dialog.querySelectorAll<HTMLElement>("button,input,select")];
+  const items = [...dialog.querySelectorAll<HTMLElement>("button,input,select,video[controls]")].filter((el) => el.getClientRects().length);
   if (!items.length) return;
   if (
     e.shiftKey &&

@@ -2,6 +2,7 @@
 import { build } from "vite";
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 const result = await build({
+  mode: "standalone",
   logLevel: "error",
   build: {
     write: false,
@@ -26,19 +27,16 @@ const licenses = await Promise.all(
   ),
 );
 licenses.push(await readFile("public/office/CREDITS.md", "utf8"));
+licenses.push(await readFile("docs/media-credits.md", "utf8"));
+// Keep the boot mark in the first few KB. The bundle contains all media,
+// so placing it in the head would make the browser parse it before the logo.
+const assets = "<style>" + sheet.source + '</style>\n<script type="module">' +
+  entry.code.replace(/<\/script/gi, "<\\/script") + "</script>";
 const html = page.source
   .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, "")
-  .replace(
-    /<script type="module"[^>]*src="[^"]+"><\/script>/,
-    () =>
-      '<script type="module">' +
-      entry.code.replace(/<\/script/gi, "<\\/script") +
-      "</script>",
-  )
-  .replace(
-    /<link rel="stylesheet"[^>]*>/,
-    () => "<style>" + sheet.source + "</style>",
-  )
+  .replace(/<script type="module"[^>]*src="[^"]+"><\/script>/, "")
+  .replace(/<link rel="stylesheet"[^>]*>/, "")
+  .replace("</body>", () => assets + "\n</body>")
   .replace(/<link rel="icon"[^>]*>/, (tag) =>
     icon
       ? '<link rel="icon" href="data:image/svg+xml;base64,' +
@@ -49,6 +47,8 @@ const html = page.source
   .replace("</html>", () => "<!--\n" + licenses.join("\n") + "-->\n</html>");
 if (
   html.includes('<script type="module" crossorigin src=') ||
+  !html.includes(assets) ||
+  !html.slice(0, 8192).includes('id="boot"') ||
   html.includes('href="./assets/')
 )
   throw Error("Inlining failed");

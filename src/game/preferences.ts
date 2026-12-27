@@ -1,4 +1,4 @@
-import type { Language } from "../copy.ts";
+import { isLanguage, type Language } from "../languages.ts";
 import type { View } from "../motion/index.ts";
 import type { Story, Mode } from "./engine.ts";
 
@@ -10,6 +10,7 @@ export type Preferences = {
   reduced: boolean;
   muted: boolean;
   volume: number;
+  effects: number;
   voice: boolean;
   captions: boolean;
   mode: Mode;
@@ -27,6 +28,7 @@ export function loadPreferences(): Preferences {
     reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
     muted: false,
     volume: 0.84,
+    effects: 0.9,
     voice: true,
     captions: true,
     mode: "practice",
@@ -38,14 +40,15 @@ export function loadPreferences(): Preferences {
     const data = JSON.parse(localStorage.getItem(key) ?? "{}");
     for (const name of ["reduced", "muted", "voice", "captions"] as const)
       if (typeof data[name] === "boolean") p[name] = data[name];
-    if (["en", "hi", "bn"].includes(data.language)) p.language = data.language;
+    if (isLanguage(data.language)) p.language = data.language;
     if (["low", "high", "auto"].includes(data.quality)) p.quality = data.quality;
     if (data.view === "third") p.view = data.view;
     if (data.mode === "simulation") p.mode = data.mode;
     if (["pain", "arrest"].includes(data.story)) p.story = data.story;
     if (Number.isFinite(data.sensitivity))
       p.sensitivity = Math.max(0.25, Math.min(2.5, data.sensitivity));
-    if (Number.isFinite(data.volume)) p.volume = Math.max(0, Math.min(1, data.volume));
+    for (const name of ["volume", "effects"] as const)
+      if (Number.isFinite(data[name])) p[name] = Math.max(0, Math.min(1, data[name]));
     if (Array.isArray(data.wins))
       p.wins = data.wins.filter((n: unknown) => typeof n === "string").slice(0, 6);
     if (Number.isInteger(data.arrestPlays)) p.arrestPlays = data.arrestPlays;

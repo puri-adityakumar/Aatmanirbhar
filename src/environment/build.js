@@ -3,9 +3,9 @@ import * as T from "three";
 // Keep hardware, cabinetry and architectural details in a handful of draws.
 // Dimensions are in metres. Each set uses the local frame of its parent.
 const cube = new T.BoxGeometry();
-const tube = new T.CylinderGeometry(1, 1, 1, 16);
+const cylinder = new T.CylinderGeometry(1, 1, 1, 16);
 const up = new T.Vector3(0, 1, 0);
-export function fittings(parent, material, cast = true, receive = true) {
+export function fittings(parent, material, cast = true, receive = true, tube = cylinder) {
   const batches = new Map();
   const piece = new T.Object3D();
   function part(shape, tint, w, h, d, x, y, z, angle = 0) {

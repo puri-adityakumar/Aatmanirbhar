@@ -14,7 +14,7 @@ function install(t, key, value) {
   });
 }
 
-function setup(t, clips = {}) {
+function setup(t, clips = {}, foley = {}) {
   const contexts = [],
     starts = [],
     utterances = [],
@@ -35,7 +35,8 @@ function setup(t, clips = {}) {
     frequency: param(),
     Q: param(),
     playbackRate: param(),
-    start() {
+    start(...args) {
+      this.args = args;
       starts.push(this);
     },
     stop() {
@@ -59,7 +60,7 @@ function setup(t, clips = {}) {
     createOscillator = node;
     createBufferSource = node;
     async decodeAudioData(data) {
-      return { length: data.byteLength, numberOfChannels: 1, clip: true };
+      return { length: data.byteLength, numberOfChannels: 1, clip: true, duration: 6 };
     }
     async resume() {
       this.state = "running";
@@ -87,10 +88,78 @@ function setup(t, clips = {}) {
     speak: (line) => utterances.push(line),
     cancel,
   });
-  const sound = createEngine(clips);
+  const sound = createEngine(clips, foley);
   t.after(() => sound.dispose());
   return { contexts, starts, sound, voices, utterances, cancel };
 }
+
+test("effects wait for input, reuse movement cuts and join a late tremor in sync", async (t) => {
+  const urls = { office: "/office.mp3", movement: "/movement.mp3", rattle: "/rattle.mp3" };
+  const { sound, contexts, starts } = setup(t, {}, urls);
+  const requested = [];
+  const pending = Promise.withResolvers();
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    requested.push([url, opts.mode, opts.credentials, opts.redirect]);
+    return url === urls.rattle ? pending.promise : new Response("effects");
+  });
+  sound.scene("pain");
+  assert.equal(requested.length, 0);
+  sound.unlock();
+  await flush();
+  const request = (url) => [url, "same-origin", "omit", "error"];
+  assert.deepEqual(requested, [request(urls.office), request(urls.movement)]);
+  const clips = () => starts.filter((s) => s.buffer?.clip);
+  const office = clips()[0];
+  assert.ok(office.loop);
+  sound.cue("step");
+  const first = clips().at(-1);
+  sound.cue("step");
+  const second = clips().at(-1);
+  assert.equal(first.buffer, second.buffer);
+  assert.ok(first.args[1] >= 0 && first.args[1] < 3);
+  assert.notEqual(first.args[1], second.args[1]);
+  assert.ok(first.args[2] > 0 && first.args[2] < 0.5);
+  sound.scene("quake");
+  assert.deepEqual(requested[2], request(urls.rattle));
+  const ctx = contexts[0];
+  ctx.currentTime = 4;
+  sound.setQuake(0.4);
+  ctx.currentTime = 5.5;
+  sound.setQuake(1);
+  pending.resolve(new Response("rattle"));
+  await flush();
+  const rattle = clips().at(-1);
+  assert.deepEqual(rattle.args, [5.5, 1.5]);
+  sound.scene("pain");
+  assert.ok(rattle.stopped);
+  sound.scene("quake");
+  sound.setQuake(1);
+  assert.deepEqual(clips().at(-1).args, [5.5, 0]);
+  assert.equal(requested.length, 3);
+  sound.dispose();
+  assert.ok(office.stopped && clips().at(-1).stopped);
+});
+
+test("missing effects keep procedural audio and discarded downloads stay silent", async (t) => {
+  const { sound, starts } = setup(t, {}, { office: "delayed", movement: "missing" });
+  const pending = Promise.withResolvers();
+  const signals = [];
+  t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+    signals.push(signal);
+    return url === "missing" ? new Response(null, { status: 404 }) : pending.promise;
+  });
+  sound.unlock();
+  await flush();
+  const before = starts.length;
+  sound.cue("crawl");
+  assert.ok(starts.length > before);
+  sound.dispose();
+  assert.equal(signals.length, 2);
+  assert.ok(signals.every((signal) => signal.aborted));
+  pending.resolve(new Response("late"));
+  await flush();
+  assert.ok(!starts.some((s) => s.buffer?.clip));
+});
 
 test("no autoplay, one context, scene cues, pause and terminal disposal", (t) => {
   const { sound, contexts, starts } = setup(t);
@@ -165,6 +234,7 @@ test("fallback needs an exact local voice and ignores stale callbacks", (t) => {
   speak();
   sound.setPaused(true);
   assert.equal(sound.speaking(), false);
+  assert.equal(sound.needsCaptions(), true, "pausing system speech must preserve the instruction");
 });
 
 test("bundled audio wins, retries a compatible format, caches and stops on mute", async (t) => {

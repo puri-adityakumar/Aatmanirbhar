@@ -1,37 +1,36 @@
 // Browser-level input checks against either a Pages-style subpath or the
 // standalone file. The only clock we control is requestAnimationFrame.
 // No game state is accessed or changed through a testing API.
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { resolve, sep } from "node:path";
 import { access } from "node:fs/promises";
+import { isLanguage } from "../src/languages.ts";
 
 const dir = fileURLToPath(new URL("../dist/", import.meta.url));
 const touch = process.argv.includes("--touch");
 const offline = process.argv.includes("--offline");
+const noShock = process.argv.includes("--no-shock");
+const language = process.argv.find((s) => s.startsWith("--lang="))?.slice(7);
+if (language !== undefined) assert.ok(isLanguage(language), "Unknown --lang code");
+const initial = language ?? (touch ? "hi" : "en");
+const last = language ?? (touch ? "hi" : "bn");
 const local = "https://game.test/Aatmanirbhar/";
 const pageFile = new URL("../dist/Aatmanirbhar.html", import.meta.url);
 await access(offline ? pageFile : new URL("../dist/index.html", import.meta.url));
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: [
-    "--enable-webgl",
-    "--use-gl=angle",
-    "--use-angle=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--ignore-gpu-blocklist",
-  ],
-});
+const browser = await launchBrowser();
 const failures = [];
 try {
+  if (touch && browser.browserType().name() !== "chromium")
+    throw new Error("Use Chromium for --touch. The multi-touch sequence requires CDP.");
   const p = await browser.newPage({
     viewport: touch ? { width: 844, height: 390 } : { width: 1080, height: 660 },
     deviceScaleFactor: 0.4,
     hasTouch: touch,
     isMobile: touch,
   });
-  p.setDefaultTimeout(90_000);
+  p.setDefaultTimeout(180_000);
   p.on("pageerror", (e) => failures.push(e.message));
   p.on("console", (m) => {
     if (m.type() === "error") failures.push(m.text().slice(0, 220));
@@ -46,11 +45,11 @@ try {
     await route.abort();
   });
   await p.addInitScript(
-    ({ touch }) => {
+    ({ initial, noShock }) => {
       try {
         localStorage.setItem(
           "aatmanirbhar/1",
-          JSON.stringify({ quality: "low", language: touch ? "hi" : "en" }),
+          JSON.stringify({ quality: "low", language: initial, arrestPlays: noShock ? 1 : 0 }),
         );
       } catch {}
       let id = 0,
@@ -73,19 +72,29 @@ try {
       window.decoded = 0;
       const play = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        if (this.buffer?.duration > 1 && !this.loop) window.decoded++;
+        // Movement is a sprite sheet with an offset and duration. Count
+        // only whole dialogue clips, never the earthquake or HVAC beds.
+        if (this.buffer?.duration > 0 && this.buffer.duration < 11 && !this.loop && args.length < 2)
+          window.decoded++;
         return play.apply(this, args);
       };
     },
-    { touch },
+    { initial, noShock },
   );
   await p.goto(offline ? pageFile.href : local);
   await p.waitForSelector("#start:enabled");
+  assert.equal(await p.locator("html").getAttribute("lang"), initial);
   const tick = (ms) => p.evaluate((ms) => window.tick(ms), ms);
   const click = (sel) => (touch ? p.tap(sel, { force: true }) : p.click(sel, { force: true }));
   const act = (name) => click('[data-do="' + name + '"]');
   const visible = (sel) => p.locator(sel).isVisible();
-  const stage = async (id) => assert.equal(await p.locator("#hud").getAttribute("data-stage"), id);
+  const stage = async (id) => {
+    assert.equal(await p.locator("#hud").getAttribute("data-stage"), id);
+    const unsafe = ["clear", "analyse", "shock"].includes(id);
+    assert.equal(await p.locator("#task.clearance svg").isVisible(), unsafe);
+    assert.equal(await p.locator("#shock span").isVisible(), id === "shock");
+    if (id === "press" || id === "resume") assert(await p.locator("#btn-press span").isVisible());
+  };
   const key = async (code, time = 60) => {
     await p.keyboard.press(code);
     await tick(time);
@@ -102,7 +111,7 @@ try {
     await tick(130);
   };
   const done = async () => {
-    await tick(4600);
+    for (let n = 0; n < 10 && !(await visible(".result")); n++) await tick(1000);
     assert(await visible(".result .metrics"), "Expected a completed drill");
     await click("summary");
     assert(await visible(".timeline"));
@@ -159,7 +168,7 @@ try {
     await click("#btn-signal");
     await tick(100);
     await done();
-    console.log("Touch · Hindi · earthquake, cancelled grip, settings, camera and recovery");
+    console.log("Touch ·", initial, "· earthquake, cancelled grip, settings, camera and recovery");
     await click("[data-value=pain]");
     await start();
     await click("#btn-signal");
@@ -172,7 +181,7 @@ try {
     await tick(8700);
     await stage("handover");
     await done();
-    console.log("Touch · Hindi · chest pressure and simulated call");
+    console.log("Touch ·", initial, "· chest pressure and simulated call");
     await click("[data-value=arrest]");
     await start();
     await tick(1820);
@@ -213,14 +222,16 @@ try {
     await tick(95);
     await stage("analyse");
     await tick(3180);
-    await stage("shock");
-    await click("#shock");
-    await tick(90);
+    if (!noShock) {
+      await stage("shock");
+      await click("#shock");
+      await tick(90);
+    }
     await stage("resume");
-    for (let k = 0; k < 14 && (await visible("#btn-press")); k++) await compress();
+    for (let k = 0; k < 16 && (await visible("#btn-press")); k++) await compress();
     await stage("handover");
     await done();
-    console.log("Touch · Hindi · placement, rhythm, AED button and handover");
+    console.log("Touch ·", last, "· placement, rhythm, AED and handover");
   } else {
     await act("settings");
     await click("[data-do=view][data-value=third]");
@@ -239,7 +250,7 @@ try {
     await stage("after");
     await key("g");
     await done();
-    console.log("Desktop · English · earthquake, camera switch and team check");
+    console.log("Desktop ·", initial, "· earthquake, camera switch and team check");
     await click("[data-value=pain]");
     await start();
     await key("f");
@@ -249,8 +260,8 @@ try {
     await tick(8780);
     await stage("handover");
     await done();
-    console.log("Desktop · English · chest pain and handover");
-    await p.selectOption("select[data-change=language]", "bn");
+    console.log("Desktop ·", initial, "· chest pain and handover");
+    await p.selectOption("select[data-change=language]", last);
     await click("[data-value=simulation]");
     await click("[data-value=arrest]");
     await start();
@@ -274,15 +285,18 @@ try {
     await key("e");
     await stage("analyse");
     await tick(3120);
-    await stage("shock");
-    await click("#shock");
-    await tick(80);
+    if (!noShock) {
+      await stage("shock");
+      await click("#shock");
+      await tick(80);
+    }
     await stage("resume");
-    for (let k = 0; k < 14; k++) await key("Space", 545);
+    for (let k = 0; k < 16 && (await visible("#btn-press")); k++) await key("Space", 545);
     await stage("handover");
     await done();
-    console.log("Desktop · Bengali · failed aim, CPR, AED, restart and handover");
+    console.log("Desktop ·", last, "· failed aim, CPR, AED, restart and handover");
   }
+  console.log(noShock ? "No shock advised" : "Shock delivered");
   assert(await p.evaluate(() => window.decoded > 0), "No bundled speech played");
   assert.deepEqual(failures, []);
   console.log(offline ? "Standalone, no network" : "Static build, all requests local");

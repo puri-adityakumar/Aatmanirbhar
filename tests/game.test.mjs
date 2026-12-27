@@ -544,9 +544,23 @@ for (const mode of ["practice", "simulation"]) {
     step(r, { signal: true });
     stage(r, "shock", 4);
     step(r, { press: true, use: true });
-    blocked(r, "touch", "shock");
+    blocked(r, "touch", "clear");
+    assert.ok(r.contact);
+    assert.equal(r.clearAt, -1);
     assert.equal(timeOf(r, "shock"), undefined);
     assert.equal(arunAt(r).compression, 0);
+    if (mode === "practice") {
+      play(r, 1, { use: true });
+      assert.equal(r.stage, "clear", "holding the blocked shock input cannot clear");
+      step(r);
+      step(r, { use: true });
+      assert.equal(r.stage, "analyse");
+      assert.ok(!r.contact && r.clearAt > timeOf(r, "touch"));
+      stage(r, "shock", 4);
+      assert.equal(timeOf(r, "shock"), undefined);
+      step(r, { use: true });
+      assert.equal(r.stage, "resume");
+    }
   });
 }
 
@@ -559,10 +573,12 @@ test("taps alone cannot finish CPR before a responder arrives and takes over", (
     step(r, { press: true });
     play(r, 0.5);
   }
-  play(r, 8);
   assert.equal(r.stage, "resume");
   assert.equal(medicAt(r), null);
-  tapUntil(r, "handover", 8);
+  until(r, (run) => medicAt(run)?.pose === "walk", 3);
+  assert.ok(compressing(r));
+  assert.ok(timeOf(r, "interrupt") > timeOf(r, "resume"));
+  tapUntil(r, "handover", 3);
   finish(r);
 });
 
@@ -654,28 +670,21 @@ test("long pauses are distinct from rate and a single late tap does not complete
   step(r, { use: true });
   stage(r, "shock", 4);
   step(r, { use: true });
-  play(r, 15);
+  play(r, 2.1);
   for (let n = 0; n < 4; n++) {
     step(r, { press: true });
     play(r, 0.55 - dt);
   }
-  play(r, 19);
+  until(r, (run) => medicAt(run)?.pose === "walk", 2);
+  play(r, 0.65);
   step(r, { press: true });
-  assert.equal(r.stage, "resume");
-  assert.equal(medicAt(r), null);
+  assert.ok(compressing(r));
+  assert.equal(r.lastTap, r.elapsed, "a pause cannot block CPR while the crew walks in");
   assert.ok(timeOf(r, "restartSlow") > timeOf(r, "shock"));
   assert.ok(timeOf(r, "interrupt") !== undefined);
   assert.ok(r.interruptions.length > 0);
-  let observed = false;
-  for (let k = 0; k < 15 && r.stage !== "handover"; k++) {
-    step(r, { press: true });
-    play(r, 0.55 - dt);
-    if (medicAt(r)?.pose === "walk") {
-      assert.ok(compressing(r));
-      observed = true;
-    }
-  }
-  assert.ok(observed);
-  assert.equal(r.stage, "handover");
-  finish(r);
+  stage(r, "handover", 2);
+  assert.equal(medicAt(r).pose, "check");
+  stage(r, "done", 4);
+  assert.equal(r.passed, false);
 });

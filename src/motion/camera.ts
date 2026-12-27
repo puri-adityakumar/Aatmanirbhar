@@ -1,6 +1,6 @@
 import { Box3, MathUtils, Ray, Vector3, type PerspectiveCamera } from "three";
 import type { Motor } from "./motor.ts";
-import { clamp, desk, fixtures, insideDesk, legs, room, type Obstacle } from "./room.ts";
+import { clamp, desk, fixtures, legs, room, type Obstacle } from "./room.ts";
 
 export type View = "first" | "third";
 export type CameraOptions = {
@@ -13,6 +13,8 @@ export type CameraRig = ReturnType<typeof createCameraRig>;
 
 // Clearance includes the corners of the camera's near plane.
 const clearance = 0.065;
+const standingEye = 0.82;
+const crouchedEye = -0.4;
 function solid(bounds: typeof desk, bottom: number, top: number) {
   return new Box3(
     new Vector3(bounds.left, bottom, bounds.front),
@@ -35,13 +37,16 @@ const solids = [
   ),
   solid({ left: 0.05, right: 1.73, front: -1.74, back: 2.64 }, 2.04, 2.55),
 ];
+const lowFurniture = solids.filter((box) => box.min.y <= crouchedEye && box.max.y < standingEye);
 
 export function createCameraRig(camera: PerspectiveCamera) {
   const ray = new Ray();
+  const footprint = new Ray();
   const hit = new Vector3();
   const actor = new Box3();
   let lastView: View | undefined;
   let height = 0,
+    stance = 0,
     yaw = 0,
     pitch = 0,
     distance = 0;
@@ -51,13 +56,46 @@ export function createCameraRig(camera: PerspectiveCamera) {
     return ray.intersectBox(box, hit) ? Math.min(length, hit.distanceTo(ray.origin)) : length;
   }
 
+  // Project the arm onto the floor to find furniture it currently passes
+  // over. Ease in until the arm reaches the top of each obstruction.
+  function limitDescent(length: number) {
+    footprint.copy(ray);
+    footprint.origin.y = crouchedEye;
+    footprint.direction.y = 0;
+    const horizontal = footprint.direction.length();
+    footprint.direction.divideScalar(horizontal);
+    let available = length;
+    for (const box of lowFurniture) {
+      if (!footprint.intersectBox(box, hit)) continue;
+      const edge = hit.distanceTo(footprint.origin) / horizontal;
+      if (edge >= available) continue;
+      // The eye height at which this angled arm touches the near edge.
+      const contact = box.max.y - edge * ray.direction.y;
+      const progress = clamp(MathUtils.inverseLerp(standingEye, contact, height), 0, 1);
+      available = Math.min(available, MathUtils.lerp(length, edge, progress));
+    }
+    return available;
+  }
+
   function update(p: Motor, dt: number, options: CameraOptions): 0 | 1 {
     const third = options.view === "third";
     const snap = !lastView || options.reduced;
-    const eye = p.crouched ? -0.4 : 0.82;
-    height = snap ? eye : MathUtils.damp(height, eye, 19, dt);
+    const snapArm = snap || lastView !== options.view;
+    const gap = Math.max(desk.left - p.x, p.x - desk.right, desk.front - p.z, p.z - desk.back);
+    if (third) {
+      // Follow the body through its drop and rise. Shorten the drop when
+      // crawling could bring the player under the desktop before it ends.
+      const duration = p.crouched ? clamp((gap - clearance) / 0.96, 0.09, 0.34) : 0.24;
+      stance = snapArm
+        ? Number(p.crouched)
+        : clamp(stance + (p.crouched ? dt : -dt) / duration, 0, 1);
+      height = MathUtils.lerp(standingEye, crouchedEye, MathUtils.smoothstep(stance, 0, 1));
+    } else {
+      const eye = p.crouched ? crouchedEye : standingEye;
+      height = snap ? eye : MathUtils.damp(height, eye, 19, dt);
+    }
     // A sudden drop against the edge must clear the wood before moving under it.
-    if (p.crouched && insideDesk(p.x, p.z, clearance + 0.01)) {
+    if (p.crouched && gap < clearance + 0.01) {
       height = Math.min(height, -0.23);
     }
     const bob =
@@ -68,7 +106,7 @@ export function createCameraRig(camera: PerspectiveCamera) {
 
     // Keep direct first-person aiming. A short follow in third person softens
     // the much larger sideways travel at the end of the camera arm.
-    const follow = snap || !third || lastView !== options.view ? 1 : -Math.expm1(-32 * dt);
+    const follow = snapArm || !third ? 1 : -Math.expm1(-32 * dt);
     yaw += (p.yaw - yaw) * follow;
     pitch += (p.pitch - pitch) * follow;
     camera.position.copy(ray.origin);
@@ -76,7 +114,7 @@ export function createCameraRig(camera: PerspectiveCamera) {
     let tilt = 0,
       pan = 0;
     if (third) {
-      const crouch = (0.82 - height) / 1.22;
+      const crouch = (standingEye - height) / (standingEye - crouchedEye);
       const arm = 1.72 - 0.53 * crouch;
       // Leave a clear line past the rescuer to the person being approached.
       const shoulder =
@@ -85,7 +123,6 @@ export function createCameraRig(camera: PerspectiveCamera) {
       const back = arm * Math.cos(pitch);
       const rise = 0.055 - arm * Math.sin(pitch);
       // Keep a crawl-level sightline through the opening between the legs.
-      const gap = Math.max(desk.left - p.x, p.x - desk.right, desk.front - p.z, p.z - desk.back);
       const low = crouch * (1 - MathUtils.smoothstep(gap, 1.2, 1.65));
       const sin = Math.sin(yaw),
         cos = Math.cos(yaw);
@@ -100,21 +137,29 @@ export function createCameraRig(camera: PerspectiveCamera) {
         available = Math.min(available, ray.origin.distanceTo(hit));
       }
       for (const box of solids) available = limit(box, available);
+      if (p.crouched && stance < 1) available = limitDescent(available);
       for (const npc of options.obstacles ?? []) {
         const r = npc.radius + clearance;
+        // The player can slide into a box corner outside the circular body.
+        // An arm pointing away from that body cannot hit it.
+        const dx = p.x - npc.x,
+          dz = p.z - npc.z;
+        if (dx * dx + dz * dz > r * r && dx * ray.direction.x + dz * ray.direction.z >= 0)
+          continue;
         actor.min.set(npc.x - r, -0.75, npc.z - r);
         actor.max.set(npc.x + r, 1.15, npc.z + r);
         available = limit(actor, available);
       }
       // Retract immediately on collision. Ease back out once the path clears.
       distance =
-        snap || lastView !== options.view || available < distance
-          ? available
-          : MathUtils.damp(distance, available, 9, dt);
+        snapArm || available < distance ? available : MathUtils.damp(distance, available, 9, dt);
+      // A crouched player fits in a closer shot. Keep the shoulder view
+      // when the arm can still clear the body beside low furniture.
+      const scale = MathUtils.lerp(1, 0.65, MathUtils.smoothstep(crouch, 0, 0.55));
       // When looking steeply down beneath the desktop the low arm would
       // otherwise point at the carpet behind the player.
       const blend =
-        MathUtils.smoothstep(distance, 0.36, 0.77) *
+        MathUtils.smoothstep(distance, 0.36 * scale, 0.77 * scale) *
         (1 - low * MathUtils.smoothstep(-pitch, 0.4, 0.85));
       const offset = distance * blend;
       ray.at(offset, camera.position);

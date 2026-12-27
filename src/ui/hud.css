@@ -42,7 +42,7 @@
   --base: max(36px, calc(env(safe-area-inset-bottom) + 20px));
   --left: max(var(--edge), calc(env(safe-area-inset-left) + 12px));
   --right: max(var(--edge), calc(env(safe-area-inset-right) + 12px));
-  --glass: rgba(7, 26, 29, 0.67);
+  --glass: #071e21d9;
   --rim: #fffdf56e;
   background:
     radial-gradient(ellipse at 50% 42%, transparent 56%, #03202143 100%),
@@ -107,6 +107,50 @@
   max-width: min(58%, 620px);
   text-align: center;
   text-wrap: balance;
+}
+#task svg {
+  display: none;
+}
+#task.clearance {
+  background: var(--amber);
+  color: var(--shade);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px #001c2470;
+}
+#task.clearance svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#bearing {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
+  background: var(--shade);
+  color: var(--mint);
+  border: 2px solid;
+  border-radius: 50%;
+  padding: 7px;
+}
+#bearing[data-dir="left"] {
+  --turn: 180deg;
+  left: calc(var(--left) + 20px);
+}
+#bearing[data-dir="right"] {
+  left: calc(100% - var(--right) - 20px);
+}
+#bearing[data-dir="up"] {
+  --turn: -90deg;
+  top: 29%;
+}
+#bearing[data-dir="down"] {
+  --turn: 90deg;
+  top: 64%;
 }
 #timejump {
   top: 24%;
@@ -191,16 +235,29 @@
   border: none;
 }
 #shock {
-  color: #fff9e8;
-  background: #dd5519da;
-  box-shadow: 0 0 0 6px #bf500c66;
+  color: var(--shade);
+  background: var(--amber);
+  box-shadow: 0 0 0 4px var(--shade);
   width: 46px;
   height: 46px;
   border: 2px solid #fff088;
   touch-action: none;
 }
+#shock span {
+  position: absolute;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: 130px;
+  padding: 3px 9px;
+  background: var(--shade);
+  color: var(--amber);
+  border-radius: 6px;
+  font-weight: 760;
+  font-size: clamp(12px, 3.5cqh, 16px);
+}
 #shock:after {
-  animation-duration: 1.15s;
+  border-color: var(--shade);
+  animation-duration: 1.6s;
 }
 #shock:active:not(:disabled) {
   transform: translate(-50%, -50%) scale(0.95);
@@ -309,11 +366,12 @@
   width: 90%;
   height: 3px;
   border-radius: 10px;
-  background: linear-gradient(to right, #07a88d var(--part, 0%), transparent 0);
+  background: linear-gradient(to right, var(--mint) var(--part, 0%), var(--shade) 0);
+  box-shadow: 0 0 0 1px var(--shade);
 }
 .phone .actions {
   bottom: calc(var(--base) + 15px);
-  gap: clamp(21px, 3.6cqw, 43px);
+  gap: clamp(32px, 3.6cqw, 43px);
 }
 .phone .action {
   --w: clamp(56px, 15cqh, 78px);
@@ -377,7 +435,7 @@
   width: auto;
   height: auto;
   border-radius: 50%;
-  background: conic-gradient(#72f1d3 var(--pct, 0deg), #ffffff44 0);
+  background: conic-gradient(var(--mint) var(--pct, 0deg), var(--shade) 0);
   mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
 }
 .phone .action.held {
@@ -388,16 +446,26 @@
   .action:first-child {
   position: absolute;
   right: 3px;
-  bottom: calc(100% + 25px);
+  bottom: calc(100% + 34px);
 }
 .phone .pushing #btn-press span {
-  display: none;
+  background: var(--shade);
+  color: #fffdf7;
+  width: max-content;
+  min-width: 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 .phone .pushing #btn-press {
   margin-bottom: 4px;
 }
-.phone .hud[data-stage="shock"] #btn-use {
+.phone .hud[data-stage="shock"]:has(#shock:not([hidden])) #btn-use {
   display: none;
+}
+.phone #shock span {
+  top: auto;
+  bottom: calc(100% + 8px);
 }
 .subtitle {
   bottom: calc(var(--base) + 5px);
@@ -410,21 +478,13 @@
   font-size: clamp(15px, 1.36cqw, 25px);
   font-weight: 710;
   line-height: 1.43;
-  text-shadow:
-    0 1px 3px #000,
-    0 0 6px #0009;
-  isolation: isolate;
   padding: 7px 13px;
-}
-.subtitle:before {
-  content: "";
-  position: absolute;
-  inset: -4px -22px;
-  background: radial-gradient(ellipse at center, #071512ba 20%, #09181c9c 52%, transparent 74%);
-  z-index: -1;
-  filter: blur(6px);
+  border-radius: 8px;
+  background: var(--glass);
+  color: #fffdf7;
 }
 .subtitle strong {
+  font-family: var(--display);
   font-size: 0.87em;
   letter-spacing: 0.015em;
   color: #ffd18e;
@@ -441,7 +501,7 @@
 .subtitle[data-actor="aed"] strong {
   color: #ffb686;
 }
-.hud:has(.action:not([hidden]) ~ .action:not([hidden])) .subtitle {
+.hud:where(:has(.action:not([hidden]) ~ .action:not([hidden]))) .subtitle {
   bottom: calc(var(--base) + 68px);
   max-width: 63%;
 }
@@ -449,11 +509,31 @@
   bottom: calc(var(--base) - 4px);
   max-width: 46%;
   font-size: clamp(14px, 3.5cqh, 20px);
-  padding: 4px;
+  padding: 5px 9px;
 }
 .phone .hud:has(.action:not([hidden]) ~ .action:not([hidden])) .subtitle {
   left: 45%;
   max-width: 41%;
+}
+.phone .hud:has(#shock:not([hidden])) .subtitle {
+  max-width: min(72%, 720px);
+}
+/* Both CPR captions start at 28.5% at full width. Leave a gap for the
+   pace readout even when a display cutout pushes it towards the centre. */
+.phone .rate {
+  max-width: calc(28.5cqw - var(--left) - 6px);
+}
+.phone .hud.pushing .subtitle {
+  max-width: 47%;
+  left: 52%;
+}
+.phone .hud.pushing:has(#btn-signal:not([hidden])) .subtitle {
+  max-width: 37%;
+  left: 47%;
+}
+.phone .hud:has(.signal:not([hidden])) :is(#task, #timejump) {
+  left: 41%;
+  max-width: 46%;
 }
 .rate {
   bottom: var(--base);
@@ -495,6 +575,16 @@
 .rate b {
   font: 700 18px/1.3 var(--display);
 }
+.rate small {
+  font-size: clamp(11px, 2.8cqh, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.rate:not(.ok) span:not(:last-child) {
+  font-weight: 750;
+}
+.rate:not(.ok):has(small:not([hidden])) span {
+  color: var(--amber);
+}
 .rate span {
   font-size: 12px;
   color: #edf6ee;
@@ -521,8 +611,8 @@
     --top: max(13px, env(safe-area-inset-top));
   }
   .hud .tool {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
   .signal {
     max-width: 29%;
@@ -557,10 +647,7 @@
 }
 @container screen (width<701px) {
   .hud {
-    --edge: 17px;
-  }
-  .phone .actions {
-    gap: 25px;
+    --edge: 22px;
   }
   .phone .action {
     --w: 52px;
@@ -569,7 +656,6 @@
     --w: 60px;
   }
   .phone .hud:has(.action:not([hidden]) ~ .action:not([hidden])) .subtitle {
-    max-width: 37%;
     left: 44%;
   }
   .hud:not(.pushing) .subtitle {
@@ -578,12 +664,19 @@
   }
   .rate {
     padding: 7px 9px;
+    max-width: 24cqw;
+    gap: 6px;
   }
   .rate b {
     font-size: 14px;
   }
   .rate .tempo {
-    display: none;
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+  .rate .tempo svg {
+    width: 14px;
   }
 }
 @container screen (orientation:portrait) {

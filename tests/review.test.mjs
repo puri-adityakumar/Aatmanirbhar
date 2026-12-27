@@ -43,6 +43,7 @@ for (const [language, c] of Object.entries(text)) {
         for (const mode of ["practice", "simulation"]) {
           const r = start("arrest", mode, shock);
           r.history.push(
+            event("collapse", 1),
             event("gasp", 3),
             event("compress", 3.7),
             event("clear", 16),
@@ -53,7 +54,7 @@ for (const [language, c] of Object.entries(text)) {
           r.interruptions = [13.2];
           const { stats, feedback } = summary(r, c);
           assert.deepEqual(stats, [
-            [c.firstPush, "0.7" + c.seconds],
+            [c.firstPush, "2.7" + c.seconds],
             [mode === "practice" ? c.withBeat : c.onTime, "3/4"],
             [c.gaps, "1"],
             [c.resumed, "1.2" + c.seconds],

@@ -4,7 +4,8 @@ import { wardrobe } from "./wardrobe.js";
 
 const { sin, cos, PI } = Math;
 const clamp = T.MathUtils.clamp,
-  mix = T.MathUtils.lerp;
+  mix = T.MathUtils.lerp,
+  ease = T.MathUtils.smoothstep;
 const down = v(0, -1, 0),
   front = v(0, 0, 1),
   up = v(0, 1, 0);
@@ -18,6 +19,61 @@ function align(axis, hint = front) {
   return new T.Quaternion().setFromRotationMatrix(
     new T.Matrix4().makeBasis(x, y, v().crossVectors(x, y)),
   );
+}
+
+// The motor advances one phase per stride. Subtract its displacement throughout
+// stance and make up the entire stride during recovery, with matching velocities
+// on either side of toe-off and heel strike.
+function stepAt(phase, stride, stance) {
+  const cycle = T.MathUtils.euclideanModulo(phase, 1);
+  const swing = clamp((cycle - stance) / (1 - stance), 0, 1);
+  return {
+    z: stride * (stance / 2 - cycle + ease(swing, 0, 1)),
+    lift: sin(PI * swing) ** 2,
+    swing,
+    cycle,
+  };
+}
+
+function footfall(phase, speed, run, s) {
+  const stride = 1550 + 350 * Math.max(0, speed - 1.85);
+  const stance = run ? 0.38 : 0.52;
+  const { z, lift, cycle, swing } = stepAt(phase, stride, stance);
+  const roll = run ? 0.48 : 0.33;
+  const heel = run ? -0.085 : -0.16;
+  const toe =
+    cycle < stance
+      ? heel * (1 - ease(cycle, 0, 0.09)) + roll * ease(cycle, stance - 0.15, stance)
+      : mix(roll, heel, ease(swing, 0.26, 0.86)) + (run ? 0.52 : 0.14) * sin(PI * swing) ** 2;
+  // Pivot about the sole, first at the heel and then the toe. A rotating
+  // ankle alone would send the shoe through the floor.
+  const pivot = toe > 0 ? 187 : -69;
+  const dz = pivot * (1 - cos(toe)) + 74 * sin(toe);
+  const yaw = s * 0.07;
+  return {
+    ankle: v(
+      s * (86 + 16 * lift) + sin(yaw) * dz,
+      74 * cos(toe) + pivot * sin(toe) + lift * (run ? 147 : 67),
+      z + cos(yaw) * dz,
+    ),
+    shoe: rotate(toe, yaw),
+  };
+}
+
+// The pad snaps stay fixed in Arun's frame, even during compressions.
+// Convert them into Mira's local frame for either approach to the patient.
+function padReach(side, t) {
+  const first = t < 1.56;
+  const z = first ? 217 : 372;
+  const x = 485 * side + (first ? -104 : 170);
+  const yaw = side * 1.028;
+  return {
+    hand: first ? side : -side,
+    position: v(x * cos(yaw) - z * sin(yaw), first ? 238 : 200, x * sin(yaw) + z * cos(yaw)),
+    weight:
+      ease(t, 0.28, 0.94) * (1 - ease(t, 1.13, 1.56)) +
+      ease(t, 1.56, 2.16) * (1 - ease(t, 2.34, 2.92)),
+  };
 }
 
 // Analytic two-link solve with a pole to select the elbow/knee plane. Keep
@@ -41,8 +97,11 @@ function limb(a, b, start, end, pole, l1, l2, contact) {
     lower = end.clone().sub(b.position);
   a.scale.y = upper.length() / l1;
   b.scale.y = lower.length() / l2;
-  a.quaternion.copy(align(upper, pole));
-  b.quaternion.copy(align(lower, pole));
+  // Use one bend plane for both bones. Aiming each sleeve separately at
+  // the pole made it spin half a turn as the elbow passed the pole.
+  const hinge = v().crossVectors(pole, axis);
+  a.quaternion.copy(align(upper, v().crossVectors(upper, hinge)));
+  b.quaternion.copy(align(lower, v().crossVectors(lower, hinge)));
 }
 function contact() {
   const geo = new T.PlaneGeometry(1, 1);
@@ -82,6 +141,7 @@ export function createActor(kind = "player") {
   let previous,
     from,
     elapsed = 0,
+    gaze = 0,
     current;
   const seed = kind === "mira" ? 1.7 : kind === "arun" ? 4.3 : 0;
   function update(input = {}) {
@@ -94,10 +154,17 @@ export function createActor(kind = "player") {
       phase = time * 0.9,
       lookYaw = 0,
       lookPitch = 0,
-      amount = 0,
+      amount = pose === "rest" ? 1 : 0,
+      concern = 0,
+      shuffle = 0,
+      pivot = 0,
+      handSide = 0,
+      postX = 0,
+      postZ = 0,
     } = input ?? {};
-    const run = pose === "run",
-      walk = run || pose === "walk" || pose === "carryWalk",
+    const signalMoving = (pose === "phone" || pose === "point") && speed > 0.04;
+    const run = pose === "run" || (signalMoving && speed > 2.04),
+      walk = run || pose === "walk" || pose === "carryWalk" || signalMoving,
       crawl = pose === "crawl",
       low = crawl || pose === "shelter";
     const crouch = pose === "crouch",
@@ -113,29 +180,51 @@ export function createActor(kind = "player") {
       carry = pose === "carry" || pose === "carryWalk";
     const depth = clamp(amount, 0, 1),
       flat = lying ? 1 : fall ? depth : 0;
+    const seat = rest ? ease(depth, 0, 1) : 0;
+    const drop = carry ? depth : 0;
+    const apply = pose === "apply" ? padReach(handSide || 1, input.padStep ?? 0) : null;
+    const gripping = pose === "shelter" && handSide;
+    const buckle = ease(flat, 0.05, 0.34),
+      land = ease(flat, 0.28, 0.7),
+      roll = ease(flat, 0.49, 0.91);
     const breath = sin(time * 2.7 + seed) * (1 - flat),
       beat = sin(phase * PI * 2),
       swing = cos(phase * PI * 2);
     const motion = walk ? clamp(speed / (run ? 3.35 : 1.85), 0.45, 1) : 0;
-    const talk = talking && !lying ? (typeof talking === "number" ? clamp(talking, 0, 1) : 1) : 0;
-    const gesture = talk * (0.6 + 0.4 * sin(time * 4 + seed));
-    let hx = walk ? beat * 23 : 14 * sin(time * 1.4 + seed),
+    const talk = talking
+      ? (typeof talking === "number" ? clamp(talking, 0, 1) : 1) * (1 - ease(flat, 0.28, 0.59))
+      : 0;
+    const gesture = talk * (0.52 + 0.34 * sin(time * 4 + seed) + 0.14 * sin(time * 7.6));
+    const startled = ease(concern, 0.36, 1);
+    let hx = walk ? beat * (run ? 22 : 36) : 21 * sin(time * 1.1 + seed),
       hy = 895 + breath * 2,
       hz = 0;
     let pitch = 0.028 + breath * 0.009,
-      yaw = walk ? swing * 0.14 * motion : sin(time * 1.3 + seed) * 0.023;
+      yaw = walk ? swing * 0.12 * motion : sin(time * 1.3 + seed) * 0.027;
     let headPitch = -0.035,
       tilt = 0;
     if (walk) {
-      hy -= (run ? 40 : 10) + (run ? 64 : 59) * swing * swing * motion;
-      pitch = run ? 0.26 : 0.1;
+      hy = run ? 785 + 57 * cos(phase * PI * 2 - 0.77) ** 2 : 829 + 59 * beat ** 2;
+      pitch = run ? 0.245 : 0.078;
+      tilt = -0.035 * beat;
       headPitch = -pitch * 0.84;
     }
+    if (pose === "idle" || point) {
+      const recoil = 4 * startled * (1 - startled);
+      hz = -38 * recoil;
+      hx += 25 * startled;
+      hy -= 16 * concern;
+      pitch += 0.055 * concern - 0.09 * recoil;
+      yaw += 0.19 * lookYaw + (point ? -0.125 : -0.05 * gesture);
+      tilt = 0.025 * sin(1.07 * time + seed) - 0.027 * gesture;
+    }
     if (brace) {
-      hy = 737;
+      const flinch = sin(PI * depth);
+      hy = 760 - 66 * flinch;
       hz = -67;
-      pitch = 0.35;
-      headPitch = 0.22;
+      hx += (kind === "mira" ? -1 : 1) * flinch * 48;
+      pitch = 0.28 + flinch * 0.19;
+      headPitch = 0.27 + flinch * 0.16;
     }
     if (crouch) {
       hy = 451;
@@ -144,26 +233,46 @@ export function createActor(kind = "player") {
       headPitch = -0.52;
     }
     if (low) {
-      hy = 350 + (crawl ? beat * 9 : 0);
-      hz = -270;
-      pitch = 1.62;
-      headPitch = crawl ? -1.23 : -1.03;
-      hx = crawl ? swing * 24 : 0;
-      yaw = crawl ? beat * 0.08 : 0;
+      hy = crawl ? 430 + 42 * beat ** 2 : 344 + 5 * breath;
+      hz = crawl ? -148 : -286;
+      pitch = crawl ? 1.75 : 1.56;
+      headPitch = crawl ? -1.14 : -0.63;
+      hx = crawl ? -beat * 17 : gripping ? handSide * 24 : 0;
+      yaw = crawl ? -swing * 0.08 : 0;
     }
     if (kneel) {
-      hy = 403;
-      hz = -153;
-      pitch = 0.43;
-      headPitch = 0.36;
+      hy = kind === "mira" ? 403 : 444;
+      hz = kind === "mira" ? -153 : -305;
+      pitch = 0.57;
+      headPitch = 0.38;
     }
     if (pose === "clear" || pose === "standby") {
       pitch = 0.08;
       headPitch = 0.62;
     }
-    if (pose === "apply" || pose === "check") {
-      pitch = 0.76 + 0.075 * sin(time * 7);
-      headPitch = 0.5;
+    if (pose === "check") {
+      hy = 475;
+      hz = -205;
+      pitch = 0.94 + 0.038 * sin(time * 7);
+      headPitch = 0.42;
+    }
+    if (apply) {
+      const reach = apply.weight;
+      pitch = 0.76 + reach * (0.15 + 0.28 * ease(apply.position.z, 438, 755));
+      hx = apply.position.x * 0.5 * reach;
+      hz += 89 * reach;
+      hy += 54 * reach;
+      headPitch = 0.49 - 0.18 * reach;
+      yaw = -apply.hand * 0.17 * reach;
+    }
+    if (carry) {
+      yaw = mix(yaw * 0.34, -handSide * 1.04, drop);
+      hy = mix(hy, 397, drop);
+      hz = mix(hz, -132, drop);
+      pitch = mix(pitch, 1.22, drop);
+      headPitch = mix(0.09, 0.23, drop);
+      tilt *= 1 - drop;
+      hx = mix(hx, -handSide * 87, drop) - 27 * sin(4 * PI * pivot);
     }
     if (compress) {
       hy = 495 - 20 * depth;
@@ -173,54 +282,65 @@ export function createActor(kind = "player") {
       headPitch = 0.53;
       yaw = 0;
     }
-    if (chest) {
-      pitch = 0.31 + 0.045 * sin(time * 5);
-      tilt = 0.14;
-      hy -= 43;
-      hz = -47;
-      headPitch = 0.16;
-    }
-    if (rest) {
-      hy = 554;
-      hx = hz = 0;
-      pitch = 0.19 + 0.025 * breath;
-      tilt = 0.045;
-      headPitch = -0.18;
+    if (chest || rest) {
+      const lean = sin(PI * seat);
+      pitch = mix(0.31 + 0.038 * sin(time * 4), 0.19 + 0.024 * breath, seat) + 0.19 * lean;
+      tilt = mix(0.14, 0.045, seat);
+      hy = mix(hy - 43, 554, seat);
+      hz = mix(-47, 0, seat);
+      hx *= 1 - seat;
+      headPitch = mix(0.16, -0.18, seat) - 0.08 * lean;
     }
     if (call) {
       tilt = 0.16;
       headPitch = 0.07;
     }
+    if (shuffle) {
+      hy += 12 * Math.abs(shuffle * beat);
+      tilt += 0.044 * beat * shuffle;
+    }
     if (flat) {
-      hx *= 1 - flat;
-      hy = mix(hy, 117, flat) - 154 * sin(PI * flat);
-      hz = mix(hz, 353, flat);
-      pitch = mix(pitch, -PI / 2, flat);
-      headPitch = mix(headPitch, 0.035, flat);
-      tilt *= 1 - flat;
-      yaw *= 1 - flat;
+      // A catching step, buckling knees, hips contacting first and the upper
+      // back following. The head comes to rest last. Preserve the exact final
+      // spine frame shared by the training shell, pads, cables and hands.
+      hx = mix(hx, 57, buckle) * (1 - roll);
+      hy = mix(hy - 158 * buckle, 117, land);
+      hz = mix(mix(hz, 432, ease(flat, 0.04, 0.54)), 353, land);
+      pitch = mix(pitch + 0.14 * buckle - 0.47 * land, -PI / 2, roll);
+      headPitch = mix(headPitch + 0.23 * land, 0.035, ease(flat, 0.8, 1));
+      tilt = (tilt - 0.29 * buckle) * (1 - roll);
+      yaw = (yaw - 0.13 * buckle) * (1 - roll);
     }
     const pelvis = v(hx, hy, hz),
       spine = rotate(pitch, yaw, tilt);
     const local = (x, y, z) => v(x, y, z).applyQuaternion(spine).add(pelvis);
+    const targetYaw = apply
+      ? Math.atan2(apply.position.x - hx, apply.position.z - hz) * apply.weight
+      : mix(lookYaw, yaw, drop);
+    gaze = current && dt > 0 ? mix(gaze, targetYaw, -Math.expm1(-dt * 13)) : targetYaw;
     const neck = rotate(
       headPitch +
-        (clamp(lookPitch, low ? -0.3 : -0.72, low ? 0.55 : 0.85) +
-          0.035 * gesture * sin(time * 9)) *
+        (clamp(lookPitch, low ? -0.2 : -0.72, low ? 0.26 : 0.85) +
+          0.049 * gesture * sin(time * 7.2 + seed)) *
           (1 - flat),
-      clamp(lookYaw, -1.15, 1.15) * (1 - flat) + (call ? -0.08 : 0),
-      call ? 0.13 : 0,
+      clamp(gaze - yaw, low || call ? -0.31 : -1, low || call ? 0.31 : 1) * (1 - flat),
+      call ? 0.13 : 0.042 * gesture,
     );
     const next = {
       pelvis,
       spine,
       neck,
       extension: v(compress ? 1 : 0, 0, 0),
-      cloth: v(1, low ? 0.9 : 1, 1),
-      waist: rotate(mix(low ? 0.37 : rest ? -0.12 : pitch * 0.4, -PI / 2, flat)),
+      expression: v(gesture, brace || chest || rest ? 1 - flat : concern, call ? 1 : 0),
+      cloth: v(1, low ? 0.9 : 1, 1.07),
+      waist: rotate(
+        mix(low ? 0.37 : mix(pitch * 0.4, -0.12, seat), -PI / 2, land),
+        walk ? -swing * motion * 0.09 : 0,
+        walk ? 0.044 * beat : 0,
+      ),
       hem: rotate(
         mix(
-          low ? -0.29 : crouch || rest ? -0.69 : kneel ? -0.36 : compress ? -0.08 : 0,
+          low ? -0.29 : crouch || rest ? -0.69 : kneel ? -0.36 : compress ? -0.08 : -0.39 * drop,
           -PI / 2,
           flat,
         ),
@@ -236,43 +356,66 @@ export function createActor(kind = "player") {
         low ? 0 : flat ? 0.36 * flat : kneel || compress ? -0.13 : rest ? 0.38 : 0.034,
       ),
     };
+    const caseGrip = carry ? 1 : point && kind === "mira" ? depth : 0;
+    let caseRotation, caseCenter;
+    if (caseGrip) {
+      // Express the staged case's orientation and descent in the actor's frame.
+      const angle = input.yaw || 0;
+      caseRotation = rotate(0, -angle).multiply(
+        new T.Quaternion().setFromEuler(new T.Euler(0.22 * (1 - drop), angle * (1 - drop), 0)),
+      );
+      caseCenter = v(0, 1105 + sin(phase * PI * 4) * 18, 312).lerp(v(postX, 2, postZ), drop);
+    }
     for (const { s } of sides) {
-      const step = s * swing,
-        lift = Math.max(0, -beat * s);
-      const ankle = v(s * 110, 74, s * 29);
+      const step = s * swing;
+      const cycle = phase + (s < 0 ? 0.5 : 0);
+      let ankle = v(s * 110, 74, s * 29);
       let shoe = rotate(0, s * 0.13);
+      let kneePoint;
       if (walk) {
-        // Linear stance matches the distance-based phase in the movement
-        // controller. The recovering foot travels forward in a higher arc.
-        const cycle = T.MathUtils.euclideanModulo(phase + (s < 0 ? 0.5 : 0), 1);
-        const stride = 1550 + 350 * Math.max(0, speed - 1.85);
-        const reach = Math.min(stride * 0.24, 470) * (0.72 + 0.28 * motion);
-        const travel = cycle < 0.5 ? 1 - 4 * cycle : step;
-        const toe = lift * (run ? 1.06 : 0.39) * (0.54 - 0.46 * step) * motion;
-        const rise = lift * (run ? 232 : 105) * (0.5 + 0.5 * motion);
-        ankle.set(s * 98, 74 + rise, travel * reach);
-        shoe = rotate(toe, s * 0.08);
-      } else if (brace || crouch) ankle.set(s * (brace ? 210 : 174), 74, s * 66);
-      else if (rest) ankle.set(s * 148, 74, 439 + s * 47);
-      else if (low || kneel || compress) {
-        ankle.set(
-          s * (low ? 157 : 134),
-          112,
-          low ? -365 + (crawl ? step * 55 : 0) : kneel ? -314 : -532,
-        );
-        shoe = rotate(0.21, s * 0.24);
+        ({ ankle, shoe } = footfall(cycle, speed, run, s));
+      } else if (pivot) {
+        // Step around with the case. Between lifts, counter the root turn
+        // about the planted foot so neither sole spins on the carpet.
+        const start = s > 0 ? 0 : 0.25;
+        const first = ease(pivot, start, start + 0.25);
+        const last = ease(pivot, start + 0.5, start + 0.75);
+        const angle = PI * (pivot - mix(first * (start + 0.375), 1, last));
+        ankle.applyAxisAngle(up, angle);
+        ankle.y += 43 * (sin(PI * first) + sin(PI * last));
+        shoe = rotate(0, angle + s * 0.13);
+      } else if (brace || crouch) ankle.set(s * 174, 74, s * 66);
+      else if (rest || input.chair) {
+        // The root retreats to the chair. Keep both planted soles in world space.
+        const slide = rest ? 320 * depth : 0;
+        ankle.set(s * 148 - slide * sin(0.1), 74, 72 + s * 47 + slide * cos(0.1));
+      } else if (low || kneel || compress || drop) {
+        const plant = crawl ? stepAt(cycle, 850, 0.5) : null;
+        const z = plant ? -140 + plant.z : low ? 28 : kind === "mira" ? 94 : -126;
+        const lateral = shuffle ? stepAt(cycle, 360, 0.5) : null;
+        const lift = plant ? plant.lift : lateral ? Math.abs(shuffle) * lateral.lift : 0;
+        const offset = lateral ? lateral.z * shuffle : 0;
+        kneePoint = v(s * 143 + offset, 70 + 28 * lift, z);
+        const weight = drop || 1;
+        ankle.lerp(v(s * 158 + offset, 112 + 49 * lift, z - 405), weight);
+        shoe.slerp(rotate(0.21, s * 0.24), weight);
+        kneePoint.multiplyScalar(weight);
       }
       const knee = v(s * (crouch ? 0.45 : 0.12), 0, 1);
       if (flat) {
-        ankle.lerp(v(s * 118, 81, 1175), flat);
-        ankle.y += 27 * sin(PI * flat);
-        shoe.slerp(rotate(-1.47, s * 0.22, -s * 0.14), flat);
-        knee.lerp(v(s * 0.1, 1, 0), flat);
+        const step = s > 0 ? ease(flat, 0.04, 0.32) : ease(flat, 0.26, 0.59);
+        const settle = s > 0 ? ease(flat, 0.47, 0.94) : ease(flat, 0.59, 1);
+        ankle.z = mix(mix(ankle.z, s > 0 ? 602 : 846, step), 1175, settle);
+        ankle.x += s * (35 * step - 27 * settle);
+        ankle.y += 68 * sin(PI * step) + 7 * settle + 28 * sin(PI * settle);
+        shoe.slerp(rotate(-1.47, s * 0.22, -s * 0.14), settle);
+        knee.lerp(v(s * 0.1, 1, 0), land);
       }
       let wrist = local(s * (rig.shoulder + 65), -67 + breath * 4, 102 + s * 17);
       let hand = rotate(-0.14, s * 0.04, -s * 0.14),
         elbow = v(s * 0.58, -0.45, -1);
-      if (walk) {
+      let curl = point && s > 0 ? 1.56 : call && s < 0 ? 0.48 : walk ? 0.26 : compress ? 0 : 0.15;
+      if (walk && !carry && !(call && s < 0) && !(point && s > 0)) {
         if (run) {
           wrist = local(s * (rig.shoulder + 33), 160 - 101 * step, 190 - step * 239 * motion);
           hand = align(v(-s * 0.24, 0.07 - step * 0.65, 1).applyQuaternion(spine), up);
@@ -286,96 +429,114 @@ export function createActor(kind = "player") {
         }
       } else if (low) {
         if (crawl) {
-          wrist = v(s * 222, 33 + Math.max(0, beat * s) * 54, 256 - step * 121);
+          // Support the weight on a diagonal pair. Each palm and opposite
+          // knee stay still for half a stride while the other pair advances.
+          const palm = stepAt(cycle + 0.5, 850, 0.5);
+          wrist = v(s * 222, 33 + palm.lift * 69, 321 + palm.z);
           hand = align(front, v(-s, 0, 0));
           elbow = v(s * 0.78, 0.05, -1);
-        } else if (input.handSide === s) {
-          wrist = v(input.postX * 0.87, 298, input.postZ - 55);
-          hand = align(v(s * 0.85, 0, 0.49), v(0, 0.63, -0.7));
-          elbow = v(s, -0.45, -0.3);
+        } else if (gripping === s) {
+          // Place the palm against the outside face of the square post.
+          // Reach around the far edge with the fingers, thumb on the near edge.
+          const q = rotate(0, input.postYaw || 0);
+          wrist = v(s * 62, 0, -39)
+            .applyQuaternion(q)
+            .add(v(postX, 298, postZ));
+          hand = q.multiply(align(front, up));
+          elbow = v(s, -0.83, -0.3);
+          curl = 0.65;
         } else {
-          wrist = v(s * 128, 387, 299);
-          hand = align(v(-s * 0.46, 0.65, -0.61), v(0, 1, 1));
-          elbow = v(s * 0.5, -1, 0.5);
+          // Cover the crown and nape in the head's frame as the gaze moves.
+          const q = spine.clone().multiply(neck);
+          wrist = v(s * 127, s * 20 + 63, -107)
+            .applyQuaternion(q)
+            .add(local(0, 589, 10));
+          hand = q.multiply(align(v(-s, 0.14, -0.18), down));
+          elbow = v(s * 0.58, -1, 0.76);
         }
       } else if (compress) {
         wrist = v(s * 41, 281 - 44 * depth + (s > 0 ? 40 : 0), 343);
         hand = align(v(-s, 0.055, 0.13), v(0, 0, -1));
         elbow = v(s, 0, -0.35);
       } else if (pose === "standby") {
-        wrist = v(s * 148, 268, 36);
+        wrist = v(s * 148, kind === "mira" ? 315 : 355, kind === "mira" ? 36 : -121);
         hand = align(v(0, -0.46, 0.8), up);
         elbow = v(s, 0, -1);
       } else if (pose === "clear") {
         wrist = v(s * 239, 738, 126);
         hand = align(v(0.13 * s, 1, 0.14), v(0, 0, -1));
         elbow = v(s, -1, -0.35);
-      } else if (pose === "apply" || (pose === "check" && s > 0)) {
-        if (pose === "apply") {
-          const right = s === input.handSide;
-          const press = right ? 0.96 : 2.17;
-          const reach = 1 - T.MathUtils.smoothstep(Math.abs(input.padStep - press), 0.14, 0.72);
-          const forward = right ? 475 : 607;
-          wrist = v(s * mix(180, 83, reach), mix(332, 263, reach), mix(289, forward, reach));
-        } else wrist = v(s * 135, 260 + 23 * sin(time * 8 + s), 448);
-        hand = align(v(-s * 0.45, -0.21, 0.83), up);
+      } else if (apply || (pose === "check" && s === (handSide || 1))) {
+        if (apply) {
+          wrist = v(s * 180, 340, 218);
+          if (s === apply.hand) wrist.lerp(apply.position.clone().add(v(0, 24, -72)), apply.weight);
+        } else wrist = v(s * 118, 253 + 20 * sin(time * 8 + s), 224);
+        hand = align(front, v(-s, 0, 0));
         elbow = v(s, 0.3, -0.4);
       } else if (kneel || crouch) {
-        wrist = v(s * 185, kneel ? 254 : 513, kneel ? 310 : 345);
+        wrist = v(s * 185, kneel ? 335 : 513, kneel ? (kind === "mira" ? 246 : 133) : 345);
         hand = rotate(-0.55, 0, -s * 0.25);
       } else if (call && s < 0) {
-        wrist = v(-148, -18, 79)
+        wrist = v(-144, -23, 48)
           .applyQuaternion(neck)
           .add(v(0, 589, 10))
           .applyQuaternion(spine)
           .add(pelvis);
-        hand = align(
-          v(0.13, 0.9, -0.4).applyQuaternion(neck).applyQuaternion(spine),
-          v(0, -0.5, -1),
-        );
+        hand = spine
+          .clone()
+          .multiply(neck)
+          .multiply(rotate(PI - 0.35));
         elbow = v(-0.68, -1, 0.53);
       } else if (brace) {
         wrist = local(s * 141, 585, 96);
         hand = align(v(-s * 0.34, 0.95, -0.14), v(0, 0, -1));
         elbow = v(s * 0.65, -0.65, 0.95);
       } else if (rest && s > 0) {
-        wrist = local(84, 280, 179);
-        hand = align(v(-0.9, 0.36, 0).applyQuaternion(spine), up.clone().applyQuaternion(spine));
-        elbow = v(0.9, -1, 0.07);
+        wrist.lerp(local(84, 280, 168), seat);
+        hand.slerp(
+          align(v(-0.9, 0.36, 0).applyQuaternion(spine), up.clone().applyQuaternion(spine)),
+          seat,
+        );
+        elbow.lerp(v(0.9, -1, 0.07), seat);
       } else if ((chest || rest) && s < 0) {
-        wrist = local(-65, rest ? 357 : 317, 173);
+        wrist = local(-65, 317 + 40 * seat, 165);
         hand = align(v(0.87, 0.38, 0).applyQuaternion(spine), up.clone().applyQuaternion(spine));
         elbow = v(-0.9, -1, 0.08);
       } else if (point && s > 0) {
         wrist = local(147, 437, 546);
         hand = align(v(-0.12, 0.05, 1), up);
         elbow = v(0.5, -1, -0.15);
-      } else if (carry || (talk && s > 0 && !chest && !call)) {
-        wrist = local(
-          s * (carry ? 134 : 216),
-          carry ? 233 : 205 + gesture * 96,
-          carry ? 313 : 308 + gesture * 68,
-        );
-        hand = align(v(-s * 0.27, carry ? 0.05 : gesture * 0.44, 1), up);
+      } else if (pose === "idle" && s < 0 && startled > 0) {
+        wrist.lerp(local(-124, 342, 188), startled);
+        hand.slerp(align(v(0.48, 0.79, -0.22), v(0, 0, -1)), startled);
+        elbow.lerp(v(-0.64, -1, 0.13), startled);
+      } else if (talk && s > 0 && !chest && !call && !carry) {
+        wrist = local(192 + 63 * sin(time * 2.8 + seed), 147 + gesture * 136, 270 + gesture * 107);
+        hand = align(v(-0.48, gesture * 0.46, 1), v(0.62 * gesture, 1, 0));
         elbow = v(s * 0.66, -1, -0.5);
       }
-      if (flat) {
-        wrist.lerp(v(s * 315, 45, 414), flat);
-        hand.slerp(align(v(s * 0.14, -0.1, 1), v(-s, 0, 0)), flat);
-        elbow.lerp(v(s, -0.12, 0.1), flat);
+      if (caseGrip) {
+        wrist.lerp(
+          v(s * 139, 30, -61)
+            .applyQuaternion(caseRotation)
+            .add(caseCenter),
+          caseGrip,
+        );
+        hand.slerp(align(front, up).premultiply(caseRotation), caseGrip);
+        elbow.lerp(v(s * 0.73, -1, -0.36), caseGrip);
+        curl = mix(curl, 0.13, caseGrip);
       }
-      const kneePoint = low
-        ? v(s * 143, 74, 36 + (crawl ? step * 57 : 0))
-        : kneel
-          ? v(s * 143, 74, 94)
-          : compress
-            ? v(s * 143, 74, -126)
-            : null;
+      if (flat) {
+        const release = ease(flat, s > 0 ? 0.16 : 0.33, s > 0 ? 0.62 : 0.78);
+        const settle = ease(flat, 0.56, s > 0 ? 0.89 : 1);
+        wrist.lerp(local(s * 381, -28, 129), release).lerp(v(s * 315, 47, 414), settle);
+        wrist.y = Math.max(wrist.y, 45 + 117 * (1 - release));
+        hand.slerp(align(v(s * 0.14, -0.1, 1), v(-s, 0, 0)), release);
+        elbow.lerp(v(s, -0.12, 0.1), release);
+      }
       Object.assign(next, {
         ["contact" + s]: kneePoint ?? v(),
-        ["lock" + s]: v(kneePoint ? 1 : 0, 0, 0),
-      });
-      Object.assign(next, {
+        ["lock" + s]: v(kneePoint ? drop || 1 : 0, curl, 0),
         ["ankle" + s]: ankle,
         ["shoe" + s]: shoe,
         ["knee" + s]: knee,
@@ -386,20 +547,34 @@ export function createActor(kind = "player") {
     }
     // Blend targets, then solve the limbs. Gait and compression depth are
     // already time-varying inputs and must remain in phase with the caller.
-    const action = talk && pose === "idle" ? "speaking" : pose;
+    const action = gripping
+      ? "grip" + gripping
+      : signalMoving
+        ? "moving" + pose
+        : talk && pose === "idle"
+          ? "speaking"
+          : pose;
     if (previous !== action) {
       from = current;
       elapsed = 0;
       previous = action;
     }
     elapsed += Math.max(0, dt);
-    const duration = low ? 0.2 : 0.24;
-    if (from && dt > 0 && elapsed < duration && !fall && !lying) {
-      const t = T.MathUtils.smoothstep(elapsed, 0, duration);
+    const duration = gripping ? 0.46 : low || crouch || call ? 0.34 : 0.24;
+    if (from && dt > 0 && elapsed < duration && !fall && !lying && !rest) {
+      const t = ease(elapsed, 0, duration);
       for (const key in next) {
         const val = next[key];
         if (val.isQuaternion) val.slerp(from[key], 1 - t);
         else val.lerp(from[key], 1 - t);
+      }
+      // A lifting hand passes outside the torso instead of cutting through it.
+      if (call !== from.expression.z > 0.5) {
+        next["wrist-1"].x -= 96 * sin(t * PI);
+        next["wrist-1"].z += 158 * sin(t * PI);
+      }
+      if (low && from["lock1"].x === 1) {
+        next.pelvis.y += 46 * sin(t * PI);
       }
     } else from = null;
     current = next;
@@ -407,6 +582,8 @@ export function createActor(kind = "player") {
     hips.quaternion.copy(next.waist);
     torso.quaternion.copy(next.waist).invert().multiply(next.spine);
     skirt.quaternion.copy(next.waist).invert().multiply(next.hem);
+    // Leave room behind the pleats for the pelvis to counter-rotate.
+    if (kind === "mira") skirt.scale.z = 1.17;
     if (rig.insert) {
       const applied = input?.padStep ?? 0;
       const training = lying && (input?.pads || applied > 0.18);
@@ -421,24 +598,46 @@ export function createActor(kind = "player") {
     }
     head.position.set(0, 589, 10);
     head.quaternion.copy(next.neck);
-    pony.rotation.x = 0.07 * sin(time * 3.5) + (walk ? 0.19 * beat : 0);
-    pony.rotation.z = walk ? 0.15 * swing : 0.035 * sin(time * 2) + flat * 1.31;
+    const lean = ease(
+      up.clone().applyQuaternion(next.neck).applyQuaternion(next.spine).z,
+      0.36,
+      0.98,
+    );
+    pony.rotation.x =
+      0.045 * sin(time * 3.5) + (walk ? 0.13 * sin(phase * 4 * PI - 0.61) : 0) - lean * 0.55;
+    pony.rotation.z = lean * 0.58 + (walk ? 0.14 * swing : 0.035 * sin(time * 2) + flat * 1.31);
     pony.position.z = -117 + flat * 94;
-    const blink = (time + seed + 0.42) % 3.67;
-    const openness = Math.min(1, Math.abs(blink - 0.1) * 12) * (1 - flat);
+    const blink = (time + seed + 0.42) % 7.93;
+    const openness =
+      ease(Math.min(Math.abs(blink - 0.1), Math.abs(blink - 3.29)), 0.01, 0.096) *
+      (1 - ease(flat, 0.28, 0.49));
     eyes.scale.y = Math.max(0.01, openness);
     eyes.position.z = -17 * (1 - T.MathUtils.smoothstep(openness, 0, 0.4));
     lashes.position.z = -17 * T.MathUtils.smoothstep(openness, 0.15, 0.45);
     mouth.scale.y =
       0.18 +
       talk * (0.75 + 0.37 * sin(time * 26) + 0.26 * sin(time * 17)) +
-      (chest ? 0.47 * (1 - flat) : rest ? 0.23 : 0);
+      (chest || rest ? (0.47 - 0.24 * seat + 0.08 * breath) * (1 - flat) : 0);
     jaw.position.y = 5 - 6 * mouth.scale.y;
     brows.forEach((b, i) => {
-      b.position.y = 93 + gesture * 5 + (brace || chest || rest ? 5 * (1 - flat) : 0);
-      b.rotation.z = (i ? 1 : -1) * (brace || chest || rest ? -0.29 * (1 - flat) : talk ? 0.07 : 0);
+      const { x: emphasis, y: tension } = next.expression;
+      b.position.y = 93 + emphasis * (i ? 6 : 4) + tension * 5;
+      b.rotation.z = (i ? 1 : -1) * (0.07 * emphasis - 0.29 * tension);
     });
-    phone.scale.setScalar(call ? 1 : 0.00001);
+    // Phone geometry is parented to the head. Drive it from the hand, even
+    // while the hand is lifting to the ear or lowering to the waist.
+    phone.scale.setScalar(Math.max(0.00001, ease(next.expression.z, 0.05, 0.23)));
+    if (next.expression.z) {
+      const inverseHead = next.spine.clone().multiply(next.neck).invert();
+      phone.position
+        .set(29, -59, 0)
+        .applyQuaternion(next["hand-1"])
+        .add(next["wrist-1"])
+        .sub(next.pelvis)
+        .sub(head.position.clone().applyQuaternion(next.spine))
+        .applyQuaternion(inverseHead);
+      phone.quaternion.copy(inverseHead).multiply(next["hand-1"]).multiply(rotate(PI));
+    }
     shadow.scale.copy(next.shadow);
     shadow.position.copy(next.center);
     for (const { s, thigh, shin, foot, upper, fore, hand, finger, fold } of sides) {
@@ -447,7 +646,9 @@ export function createActor(kind = "player") {
       const target = next["contact" + s].clone();
       if (contactWeight > 0 && contactWeight < 1) {
         limb(thigh, shin, hip, next["ankle" + s], next["knee" + s], 420, 410);
-        target.addScaledVector(shin.position, 1 - contactWeight);
+        // Keep leg lengths through the descent. Only pin the knee once
+        // it has almost reached the carpet.
+        target.divideScalar(contactWeight).lerp(shin.position, 1 - ease(contactWeight, 0.86, 1));
       }
       limb(
         thigh,
@@ -487,8 +688,7 @@ export function createActor(kind = "player") {
       limb(upper, fore, shoulder, wrist, next["elbow" + s], 292, 274, straight);
       hand.position.copy(next["wrist" + s]);
       hand.quaternion.copy(next["hand" + s]);
-      finger.rotation.z =
-        -s * (point && s > 0 ? 1.56 : call && s < 0 ? 0.48 : walk ? 0.26 : compress ? 0 : 0.15);
+      finger.rotation.z = -s * next["lock" + s].y;
     }
   }
   update();

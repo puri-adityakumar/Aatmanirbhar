@@ -12,7 +12,8 @@ export function summary(r: Run, c: Copy) {
   const rate = r.intervals.length ? scored + "/" + r.intervals.length : "—";
   const timing = r.mode === "practice" ? c.withBeat : c.onTime;
   const feedback = [...new Set(failures.map((ev) => ev.action))];
-  if (r.intervals.length && scored < r.intervals.length * 0.65) feedback.push("pace");
+  if (r.intervals.length && scored < r.intervals.length * 0.65 && !feedback.includes("pace"))
+    feedback.push("pace");
   const hint = r.passed ? feedback[0] : failures.at(-1)?.action;
   const fromAED = read(r.shockAdvised ? "shock" : "noShock");
   const stats =
@@ -29,7 +30,7 @@ export function summary(r: Run, c: Copy) {
             [c.event.rest, clock(r.restAt)],
           ]
         : [
-            [c.firstPush, clock(read("compress"), read("gasp"))],
+            [c.firstPush, clock(read("compress"), read("collapse"))],
             [timing, rate],
             [c.gaps, String(r.interruptions.length)],
             [c.resumed, clock(read("resume"), fromAED)],

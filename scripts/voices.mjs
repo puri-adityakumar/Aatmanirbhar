@@ -1,12 +1,13 @@
 // Run with "npm run voices -- hi" to check a pack. Only --generate can send text.
 // SARVAM_SPEAKER_MIRA, _ARUN, _COACH and _AED override SARVAM_SPEAKER.
 import fs from "node:fs/promises";
+import { languages, isLanguage } from "../src/languages.ts";
 
 const actors = ["mira", "arun", "coach", "aed"];
-const languages = ["en", "hi", "bn"];
+const choices = Object.keys(languages).join("|");
 
 export function plan(dialogue, lang) {
-  if (!languages.includes(lang)) throw Error("Choose en, hi or bn.");
+  if (!isLanguage(lang)) throw Error("Choose a language from " + choices);
   const pack = dialogue?.[lang];
   if (
     !pack ||
@@ -120,7 +121,7 @@ export async function produce(lang, generate = false, env = process.env) {
 if (import.meta.main) {
   const [lang = "en", flag, ...extra] = process.argv.slice(2);
   if (extra.length || (flag !== undefined && flag !== "--generate"))
-    throw Error("Usage: npm run voices -- <en|hi|bn> [--generate]");
+    throw Error("Usage: npm run voices -- <" + choices + "> [--generate]");
   try {
     await produce(lang, flag === "--generate");
   } catch (err) {

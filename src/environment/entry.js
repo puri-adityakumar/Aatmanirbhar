@@ -23,42 +23,77 @@ function bengaluru(c, w, h) {
   rect("#ffe0a0", 0, 0, 960, 620);
   dot(salmon, 642, 222, 157);
   for (let i = 0; i < 55; i++) dot("#e4a158", rng() * 960, 360 + rng() * 62, 50 + rng() * 55);
-  // Repeated bays and domed pavilions.
-  function wing(x, y, width, n) {
-    rect("#c6804c", x, y, width, 450 - y);
-    rect(ivory, x - 7, y - 6, width + 14, 11);
-    rect("#955739", x - 3, y + 6, width + 6, 7);
+  // Keep the portico legible at menu scale. The steps, deep eaves and
+  // little domed pavilions resolve when walking up to the print.
+  function wing(x, y, width, n, tall = false) {
+    rect("#b56841", x, y, width, 450 - y);
+    rect(ivory, x - 8, y - 7, width + 16, 12);
+    rect("#864934", x - 5, y + 5, width + 10, 8);
+    const step = (width - 21) / (n - 1);
+    rect(deep, x + 7, y + 16, width - 14, 413 - y);
     for (let i = 0; i < n; i++) {
-      const a = x + 6 + (i * (width - 12)) / n,
-        b = (width - 12) / n;
-      rect(deep, a, y + 22, b * 0.79, 409 - y);
-      rect(ivory, a - 1, y + 16, b * 0.29, 426 - y);
-      rect(ivory, a - 3, y + 14, b * 0.45, 9);
+      const a = x + 10 + i * step;
+      rect("#cc844b", a - 3, y + 20, 10, 410 - y);
+      rect(ivory, a - 4, y + 20, 7, 411 - y);
+      rect(ivory, a - 7, y + 13, 14, 8);
+      rect(ivory, a - 6, 405, 12, 17);
+    }
+    if (!tall) {
+      for (const h of [y + 47, y + 82]) {
+        rect("#955739", x + 2, h + 4, width - 4, 6);
+        rect(ivory, x - 4, h, width + 8, 5);
+      }
     }
   }
   function dome(x, y, r) {
-    rect(deep, x - 2, y - r - 24, 4, 39);
-    dot(deep, x, y - r - 14, 4);
-    dot("#ae6743", x, y, r);
-    dot(ivory, x - 4, y, r * 0.87);
+    rect(deep, x - 2, y - r - 22, 4, 32);
+    dot(deep, x, y - r - 12, 5);
+    dot("#af6339", x, y, r);
+    dot(ivory, x - r * 0.14, y, r * 0.85);
     rect("#a86442", x - r - 4, y, r * 2 + 8, r);
-    for (let j = -2; j <= 2; j++)
-      rect(deep, x + j * r * 0.34 - r * 0.08, y + 6, r * 0.16, r * 0.54);
+    for (let j = -2; j <= 2; j++) {
+      const a = x + j * r * 0.34;
+      dot(deep, a, y + 0.24 * r, 0.09 * r);
+      rect(deep, a - r * 0.09, y + 0.24 * r, r * 0.18, r * 0.54);
+    }
     rect(ivory, x - r - 6, y - 2, 2 * r + 12, 6);
+    rect(ivory, x - r * 0.34, y - r - 2, 0.68 * r, 6);
   }
-  wing(126, 319, 708, 30);
-  for (const x of [155, 805, 336, 624]) {
-    dome(x, 275, 32);
-    wing(x - 42, 302, 84, 4);
+  wing(98, 316, 764, 37);
+  for (const x of [135, 825, 304, 656]) {
+    dome(x, 269, 33);
+    wing(x - 46, 298, 92, 5);
   }
-  dome(480, 213, 61);
-  wing(376, 260, 208, 8);
-  rect(ivory, 366, 241, 228, 19);
-  for (let j = 0; j < 8; j++)
-    rect(j % 2 ? ivory : "#b57049", 354 - 8 * j, 413 + j * 5, 252 + 16 * j, 5);
-  for (let i = 0; i < 140; i++) {
-    const x = rng() * 960;
-    dot(i < 72 ? green : deep, x, 520 - Math.abs(x - 480) * 0.33 + rng() * 80, rng() * 36 + 9);
+  for (const x of [384, 576]) dome(x, 236, 23);
+  dome(480, 200, 68);
+  wing(350, 264, 260, 12, true);
+  rect(ivory, 338, 246, 284, 17);
+  rect("#a5643f", 346, 251, 268, 6);
+  for (let x = 359; x < 610; x += 22) dot(ivory, x, 254, 3);
+  for (let j = 0; j < 10; j++)
+    rect(j % 2 ? ivory : "#b57049", 345 - 7 * j, 413 + j * 5, 270 + 14 * j, 5);
+  // Small kites over the avenue and flat-topped tree silhouettes below.
+  c.strokeStyle = deep;
+  c.lineWidth = 4;
+  for (const [x, y, s] of [
+    [152, 135, 17],
+    [205, 106, 12],
+    [243, 156, 9],
+  ]) {
+    c.beginPath();
+    c.moveTo(x - s, y);
+    c.quadraticCurveTo(x - s * 0.25, y, x, y + s * 0.5);
+    c.quadraticCurveTo(x + s * 0.3, y - s * 0.24, x + s, y - s * 0.2);
+    c.stroke();
+  }
+  c.fillStyle = deep;
+  c.fill(new Path2D("M0 391 Q460 638 960 390 L960 525 H0Z"));
+  for (const layer of [green, deep]) {
+    for (let i = 0; i < 210; i++) {
+      const x = rng() * 960;
+      const y = (layer === green ? 514 : 562) - Math.abs(x - 480) * 0.38 + rng() * 58;
+      dot(layer, x, y + Math.sin(x * 0.056) * 9, rng() * 31 + 8);
+    }
   }
   rect(deep, 0, 507, 960, 113);
   c.fillStyle = ivory;
@@ -105,10 +140,16 @@ function glass(c, w, h) {
   glaze.addColorStop(1, "#63716a");
   c.fillStyle = glaze;
   c.fillRect(0, 0, w, h);
-  c.fillStyle = "#ffffff32";
-  for (let i = 0; i < w; i += 5) c.fillRect(i, 0, 2, h);
+  // Frosted privacy band over the narrow flutes of the reeded glass.
+  for (let i = 0; i < w; i += 8) {
+    c.fillStyle = "#17353740";
+    c.fillRect(i, 0, 2, h);
+    c.fillStyle = "#fffff348";
+    c.fillRect(i + 3, 0, 2, h);
+  }
   c.fillStyle = "#ffffff6a";
   c.fillRect(0, h * 0.34, w, h * 0.21);
+  for (const y of [0.324, 0.562]) c.fillRect(0, h * y, w, 4);
 }
 
 const metal = "#343934",
@@ -162,6 +203,7 @@ function passage(k, x, z) {
   // The carpet extends past the wall, so set the tile just above it.
   print(hall, hallFloor, 4, 2, 0, -0.748, -1, true, 512).rotation.x = -Math.PI / 2;
   box("#e8c08a", 4, 0.05, 2, 0, 2.4, -1);
+  box("#885739", 4, 0.04, 0.045, 0, 2.359, -1.982);
   for (const side of [-1, 1]) {
     box("#b48761", 0.04, 3.15, 2, side * 2, 0.825, -1);
     box("#364743", 0.04, 0.9, 2, side * 1.968, -0.3, -1);
@@ -210,6 +252,9 @@ function officeDoor(k, r, hardware, finish) {
   box(metal, 0.076, 0.251, 0.024, -0.412, 0.237, 0.038);
   box(alloy, 0.034, 0.031, 0.051, -0.412, 0.245, 0.068);
   box(alloy, 0.174, 0.031, 0.034, -0.346, 0.245, 0.082);
+  box("#947e5f", 0.174, 0.006, 0.034, -0.346, 0.231, 0.082);
+  box(alloy, 0.022, 0.033, 0.004, -0.412, 0.168, 0.052);
+  box(metal, 0.003, 0.014, 0.003, -0.412, 0.168, 0.055);
   box(alloy, 0.29, 0.055, 0.06, 0.291, 1.369, 0.051);
   box(metal, 0.259, 0.014, 0.029, 0.291, 1.402, 0.051);
   parts.finish();

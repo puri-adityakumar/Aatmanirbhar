@@ -11,6 +11,7 @@ import {
   beat,
   motionControls,
   watching,
+  shelterBearing,
   type Run,
 } from "../game/engine.ts";
 import type { Preferences } from "../game/preferences.ts";
@@ -32,13 +33,14 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
   parent.innerHTML = `<div id="hud" class="hud">
     ${badge("pause", "pause", c.pause + " (Esc)")}
     <div class="signal" hidden><div id="callStatus">${icon("phone")}<b>112</b><span>${c.simCall}</span></div><div id="dispatch" hidden></div></div>
-    <div id="task" hidden role="status"></div>
+    <div id="task" hidden role="status">${icon("hand")}<span></span></div>
+    <div id="bearing" hidden aria-hidden="true">${icon("arrow")}</div>
     <div id="point" hidden></div>
     <div id="marker" hidden></div>
-    <button id="shock" data-input="use" aria-label="${c.shock}" hidden>${icon("bolt")}</button>
+    <button id="shock" data-input="use" aria-label="${c.shock}" hidden>${icon("bolt")}<span>${c.shock}</span></button>
     <div id="timejump" hidden>${icon("clock")}${c.timeJump}</div>
     <div class="subtitle" role="status" hidden><strong></strong> <span></span></div>
-    <div class="rate" hidden><div class="tempo">${icon("pain")}</div><div><b></b><span></span></div></div>
+    <div class="rate" hidden><div class="tempo">${icon("pain")}</div><div><b></b><span></span><small></small></div></div>
     <div id="stick" aria-label="${c.move}" hidden><i></i></div>
     <div class="actions">
        ${trigger("F", "call")}${trigger("G", "signal")}${trigger("C", "crouch")}${trigger("E", "use")}${trigger(c.space, "press")}
@@ -48,6 +50,8 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
   const el = {
     hud: find(".hud"),
     objective: find("#task"),
+    prompt: find("#task span"),
+    bearing: find("#bearing"),
     call: find(".signal"),
     dispatch: find("#dispatch"),
     marker: find("#marker"),
@@ -60,6 +64,7 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     bpm: find(".rate"),
     rate: find(".rate b"),
     tip: find(".rate span"),
+    target: find(".rate small"),
     tempo: find(".tempo"),
     stick: find("#stick"),
   };
@@ -84,7 +89,7 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
   let lastVoice: Actor | undefined;
   let lastGoal = "",
     goalAt = 0;
-  function refresh(r: Run, caption: Caption | undefined, point: Mark, regrip: boolean) {
+  function refresh(r: Run, caption: Caption | undefined, point: Mark, regrip: boolean, silent = false) {
     const g = task(r),
       train = r.mode === "practice";
     const quake = r.story === "quake",
@@ -104,14 +109,16 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     const age = r.elapsed - goalAt;
     const fresh = r.elapsed - r.speech.at < 0.3;
     const subtitles =
-      !!caption && (p.captions || caption.actor === "aed" || p.muted || !p.volume || !p.voice);
+      !!caption && (p.captions || caption.actor === "aed" || p.muted || !p.volume || !p.voice || silent);
     const elapsed = r.elapsed - r.callAt;
     // One transient prompt at a time. An ongoing action should speak for itself.
     let prompt = "";
-    if (regrip) prompt = c.regrip;
-    else if (analysing) prompt = c.goals.analyse;
+    const keepClear = clear || analysing || shock;
+    if (keepClear) prompt = analysing && caption?.id !== "analyse" ? c.goals.analyse : c.standClear;
+    else if (regrip) prompt = c.regrip;
+    else if (train && r.grip && r.elapsed - r.gripSince < 2.8 && caption?.id !== "crawl")
+      prompt = c.protect;
     else if (aiming && (!train || age < 1.5)) prompt = c.gasping;
-    else if (clear || shock) prompt = shock ? c.goals.shock : c.goals.clear;
     else if (train && aiming) prompt = c.goals.place;
     else if (train && g === "approach" && age > 1.65 && age % 7 < 5) prompt = c.goals.approach;
     else if (train && g === "monitor" && !watching(r) && age > 1.6) prompt = c.goals.monitor;
@@ -123,12 +130,13 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
       prompt = g === "resume" ? c.goals.resume : c.goals.compress;
     if (subtitles && caption && !regrip) {
       // Leave room for the scene when the same instruction is already captioned.
-      if (caption.actor === "aed" && (shock || clear || analysing)) prompt = "";
       if (aiming && (caption.id === "place" || caption.id === "gasp")) prompt = "";
       if (pushing && ["push", "resume", "noShock"].includes(caption.id)) prompt = "";
       if (pain && caption.id === "answer" && prompt === c.responding) prompt = "";
     }
-    set(el.objective, prompt);
+    if (r.stage === "resume" && !r.resumeCount && !subtitles) prompt = c.goals.resume;
+    el.objective.classList.toggle("clearance", keepClear);
+    set(el.prompt, prompt);
     show(el.objective, !!prompt);
     el.hud.classList.toggle("touching", r.grip && !regrip);
     el.hud.classList.toggle("aiming", aiming);
@@ -136,7 +144,7 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     el.hud.classList.toggle("danger", !!r.hint && r.hintUntil - r.elapsed > 2.8);
     el.hud.classList.toggle("alert", r.stage === "shake" || clear || shock);
     if (el.hud.dataset.stage !== r.stage) el.hud.dataset.stage = r.stage;
-    show(el.call, r.callAt >= 0 && !end && elapsed < 5.6);
+    show(el.call, r.callAt >= 0 && !end && !keepClear && elapsed < 5.6);
     show(el.dispatch, r.callAt >= 0 && elapsed < 5.6 && !aiming && !pushing);
     if (!el.dispatch.hidden)
       set(
@@ -168,8 +176,19 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     const inBounds =
       point.inFront && point.x > 0.035 && point.x < 0.965 && point.y > 0.08 && point.y < 0.89;
     show(el.marker, showMark && inBounds);
-    show(el.shock, shock && point.inFront);
-    if ((showMark || shock) && point.inFront) {
+    const bearing = shelterBearing(r);
+    show(el.bearing, bearing !== undefined && !inBounds);
+    if (bearing !== undefined && !inBounds) {
+      const vertical = point.inFront && point.x >= 0.035 && point.x <= 0.965;
+      const dir = vertical ? (point.y < 0.08 ? "up" : "down") : bearing < 0 ? "left" : "right";
+      if (el.bearing.dataset.dir !== dir) el.bearing.dataset.dir = dir;
+    }
+    // Keep the regular action button if a camera transition or resize puts
+    // the AED outside the reachable part of the screen.
+    const reachAED = shock && inBounds && point.x > 0.12 && point.x < 0.88 &&
+      point.y > 0.15 && point.y < 0.78;
+    show(el.shock, reachAED);
+    if ((showMark && inBounds) || reachAED) {
       const marker = shock ? el.shock : el.marker;
       marker.style.left = point.x * 100 + "%";
       marker.style.top = point.y * 100 + "%";
@@ -177,9 +196,13 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     }
     show(el.bpm, pushing && train);
     if (pushing && train) {
-      const tempo = r.elapsed - r.lastTap < 1.7 ? rhythm(r) : 0;
+      const tempo = r.elapsed - r.lastTap < 1.7 && r.lastTap >= r.entered ? rhythm(r) : 0;
+      const adjust = tempo > 0 && (tempo < 100 || tempo > 120);
       set(el.rate, tempo ? tempo.toString() : "100–120");
-      set(el.tip, !tempo ? c.minute : tempo < 100 ? c.slow : tempo > 120 ? c.fast : c.minute);
+      set(el.tip, adjust ? (tempo < 100 ? c.slow : c.fast) : c.minute);
+      set(el.target, tempo ? "100–120 " + c.minute : "");
+      show(el.target, !!tempo);
+      show(el.tip, !tempo || adjust);
       el.bpm.classList.toggle("ok", tempo >= 100 && tempo <= 120);
       if (!p.reduced)
         el.tempo.style.setProperty(
@@ -205,7 +228,7 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
       buttons.signal,
       canSignal(r),
       quake ? "talk" : pain ? "pair" : "arrest",
-      quake ? c.signal : r.callAt < 0 && pain ? c.ask : pain ? c.guide : c.fetch,
+      quake ? c.signal : pain ? (r.callAt < 0 ? c.ask : c.guide) : r.callAt < 0 ? "112 + AED" : c.fetch,
       train && (after || g === "guide"),
     );
     action(

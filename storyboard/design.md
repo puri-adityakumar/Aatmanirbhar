@@ -4,7 +4,7 @@
 
 Open the included storyboard in a browser. It uses four stills and sample captions to demonstrate choices and feedback. It does not capture audio, contact emergency services or assess physical CPR technique. The sample safety copy and translations need instructor and fluent-speaker review before public training use.
 
-This document preserves the early storyboard. The current earthquake drill uses first-person movement and physical controls. See the [project README](../README.md) for the playable build.
+This document preserves the early storyboard. The playable game has first- and third-person views, direct controls and nine spoken languages. See the [project README](../README.md) for the current build.
 
 ## Opening
 

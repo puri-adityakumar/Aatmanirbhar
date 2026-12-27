@@ -24,42 +24,102 @@ export function visitorChair(scene, kit) {
   return chair;
 }
 
-// The lead positions match the two connectors on the training insert.
-// Route both cables around the head and shoulder to leave the sternum clear.
+// Millimetres from the patient. The snap locations stay fixed while the
+// sternum moves. Bring only the far lead around the crown of the head.
 function leads(side) {
   const group = new T.Group();
-  const first = vec(side * 0.526, 0.027, 0.13);
-  const routes = [
-    [
-      [side * 0.395, 0.032, 0.055],
-      [side * 0.38, 0.046, -0.214],
-      [side * 0.217, 0.086, -0.333],
-      [-0.153, 0.153, -0.192],
-      [-0.104, 0.238, -0.065],
-    ],
-    [
-      [side * 0.32, 0.047, 0.064],
-      ...(side < 0
-        ? [
-            [-0.34, 0.042, -0.276],
-            [0.004, 0.073, -0.48],
-            [0.299, 0.066, -0.255],
-          ]
-        : []),
-      [0.283, 0.112, 0.04],
-      [0.17, 0.2, 0.09],
-    ],
-  ];
-  routes.forEach((route, i) => {
-    const curve = new T.CatmullRomCurve3([first, ...route.map((a) => vec(...a))]);
-    const line = new T.Mesh(
-      new T.TubeGeometry(curve, 46, 0.0045, 7),
-      new T.MeshStandardMaterial({ color: i ? "#f3dfb3" : "#1b2831" }),
-    );
-    group.add(line);
-  });
   group.position.set(patient.x, floor, patient.z);
+  group.scale.setScalar(0.001);
+  const plug = vec(side * 526, 27, 130);
+  const rubber = new T.MeshStandardMaterial({ color: "#203237", roughness: 0.76 });
+  const boot = new T.Mesh(new T.CylinderGeometry(6, 8, 26, 16), rubber);
+  boot.position.copy(plug);
+  boot.position.z -= 15;
+  boot.rotation.x = -Math.PI / 2;
+  boot.scale.x = 1.52;
+  group.add(boot);
+  for (const target of [-1, 1]) {
+    const across = side !== target;
+    const route = [
+      plug,
+      vec(plug.x + (across ? 4 : -4) * side, 27, 101),
+      vec(side * (across ? 504 : 495), 14, across ? 52 : 66),
+      vec(side * (across ? 428 : 419), 6, across ? 18 : 42),
+    ];
+    if (across) {
+      route.push(
+        vec(side * 359, 4, -50),
+        vec(side * 289, 5, -192),
+        vec(side * 184, 5, -420),
+        vec(0, 4, -563),
+        vec(target * 207, 5, -476),
+        vec(target * 282, 5, -399),
+        vec(target * 319, 14, -303),
+      );
+    }
+    if (target < 0) {
+      if (!across) route.push(vec(-352, 8, -37));
+      route.push(
+        vec(-288, 59, across ? -247 : -174),
+        vec(-209, 163, across ? -224 : -196),
+        vec(-158, 212, -150),
+        vec(-123, 237, -105),
+        vec(-109, 248, -74),
+        vec(-104, 238, -65),
+      );
+    } else {
+      if (!across) route.push(vec(363, 51, 21));
+      route.push(
+        vec(337, 101, across ? -101 : 7),
+        vec(294, 168, 7),
+        vec(238, 181, 56),
+        vec(202, 202, 79),
+        vec(181, 210, 89),
+        vec(170, 200, 90),
+      );
+    }
+    const curve = new T.CatmullRomCurve3(route);
+    const line = new T.Mesh(
+      new T.TubeGeometry(curve, across ? 120 : 64, 3.1, 8),
+      new T.MeshStandardMaterial({ color: target < 0 ? "#243439" : "#e0e9e5", roughness: 0.62 }),
+    );
+    line.castShadow = true;
+    line.receiveShadow = true;
+    // Taper the strain relief into the lead along the snap's exit angle.
+    const connector = new T.Mesh(new T.CylinderGeometry(4, 7, 16, 16), rubber);
+    const end = route.at(-1);
+    const axis = route.at(-2).clone().sub(end).normalize();
+    connector.position.copy(end).addScaledVector(axis, 7);
+    connector.quaternion.setFromUnitVectors(vec(0, 1, 0), axis);
+    group.add(line, connector);
+  }
   return group;
+}
+
+// Contact under the base, including when dynamic shadows are turned off.
+function floorShadow() {
+  const geometry = new T.PlaneGeometry(0.34, 0.27, 24, 20);
+  const { position } = geometry.attributes;
+  const colors = [];
+  for (let i = 0; i < position.count; i++) {
+    const x = Math.max(0, Math.abs(position.getX(i)) - 0.095);
+    const z = Math.max(0, Math.abs(position.getY(i)) - 0.06);
+    const d = Math.hypot(x, z);
+    colors.push(0.012, 0.017, 0.015, 0.6 * (1 - T.MathUtils.smoothstep(d, 0.005, 0.055)));
+  }
+  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  const shadow = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexColors: true,
+      toneMapped: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -0.001;
+  return shadow;
 }
 
 export function equipment(scene) {
@@ -75,14 +135,15 @@ export function equipment(scene) {
   );
   halo.position.copy(button);
   halo.rotation.x = -Math.PI / 2;
-  defib.add(halo);
+  const contact = floorShadow();
+  defib.add(halo, contact);
   return {
     defib,
     button: () => defib.localToWorld(button.clone()),
     update(r, mira, still, menu) {
       const elapsed = r.elapsed - r.fetchAt;
       const carrying = !menu && r.fetchAt >= 0 && elapsed >= 4.4 && !deviceOnFloor(r);
-      leadA.visible = leadB.visible = halo.visible = false;
+      leadA.visible = leadB.visible = halo.visible = contact.visible = false;
       defib.visible = r.story === "arrest" && (menu || carrying || deviceOnFloor(r));
       if (!defib.visible) return;
       const side = -r.kneeSide;
@@ -103,6 +164,7 @@ export function equipment(scene) {
         defib.rotation.x = 0.22 * (1 - k);
       } else {
         defib.position.copy(here);
+        contact.visible = true;
         if (padsAttached(r)) (side > 0 ? leadA : leadB).visible = true;
         halo.visible = r.stage === "shock";
         halo.material.opacity = still ? 1 : 0.63 + 0.36 * Math.cos(7 * r.elapsed);

@@ -1,0 +1,280 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import { setImmediate as flush } from "node:timers/promises";
+import { createEngine } from "../src/sound/engine.ts";
+import { plan, produce } from "../scripts/voices.mjs";
+
+function install(t, key, value) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, key);
+  Object.defineProperty(globalThis, key, { configurable: true, value });
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, key, before);
+    else delete globalThis[key];
+  });
+}
+
+function setup(t, clips = {}) {
+  const contexts = [],
+    starts = [],
+    utterances = [],
+    voices = [];
+  const param = () => ({
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    setTargetAtTime() {},
+  });
+  const node = () => ({
+    connect(to) {
+      return to;
+    },
+    disconnect() {},
+    gain: param(),
+    pan: param(),
+    frequency: param(),
+    Q: param(),
+    playbackRate: param(),
+    start() {
+      starts.push(this);
+    },
+    stop() {
+      this.stopped = true;
+    },
+  });
+  class Context {
+    sampleRate = 24000;
+    currentTime = 0;
+    destination = node();
+    constructor() {
+      contexts.push(this);
+    }
+    createBuffer() {
+      return { getChannelData: () => new Float32Array(10) };
+    }
+    createGain = node;
+    createStereoPanner = node;
+    createWaveShaper = node;
+    createBiquadFilter = node;
+    createOscillator = node;
+    createBufferSource = node;
+    async decodeAudioData(data) {
+      return { length: data.byteLength, numberOfChannels: 1, clip: true };
+    }
+    async resume() {
+      this.state = "running";
+    }
+    async suspend() {
+      this.state = "suspended";
+    }
+    async close() {
+      this.state = "closed";
+    }
+  }
+  const cancel = t.mock.fn();
+  install(t, "AudioContext", Context);
+  install(
+    t,
+    "SpeechSynthesisUtterance",
+    class {
+      constructor(text) {
+        this.text = text;
+      }
+    },
+  );
+  install(t, "speechSynthesis", {
+    getVoices: () => voices,
+    speak: (line) => utterances.push(line),
+    cancel,
+  });
+  const sound = createEngine(clips);
+  t.after(() => sound.dispose());
+  return { contexts, starts, sound, voices, utterances, cancel };
+}
+
+test("no autoplay, one context, scene cues, pause and terminal disposal", (t) => {
+  const { sound, contexts, starts } = setup(t);
+  sound.scene("quake");
+  sound.setQuake(1.2);
+  sound.cue("step");
+  sound.speak("intro", "Hello", "en", "mira");
+  assert.equal(sound.speaking(), false);
+  assert.equal(contexts.length, 0);
+  sound.unlock();
+  sound.unlock();
+  assert.equal(contexts.length, 1);
+  assert.ok(starts.length);
+  for (const name of [
+    "step",
+    "crawl",
+    "drop",
+    "grab",
+    "press",
+    "tick",
+    "phone",
+    "aed",
+    "tap",
+    "complete",
+    "warning",
+  ]) {
+    const before = starts.length;
+    sound.cue(name, 2);
+    assert.ok(starts.length > before, name);
+  }
+  const count = starts.length;
+  sound.setPaused(true);
+  assert.equal(contexts[0].state, "suspended");
+  sound.cue("tap");
+  sound.setPaused(false);
+  assert.equal(contexts[0].state, "running");
+  sound.setVolume(-0.1);
+  sound.cue("tap");
+  sound.dispose();
+  sound.unlock();
+  sound.cue("tap");
+  assert.equal(contexts.length, 1);
+  assert.equal(contexts[0].state, "closed");
+  assert.equal(starts.length, count);
+});
+
+test("fallback needs an exact local voice and ignores stale callbacks", (t) => {
+  const { sound, voices, utterances, cancel } = setup(t);
+  sound.unlock();
+  voices.push(
+    { lang: "bn-IN", localService: false },
+    { lang: "hi-IN", localService: true },
+  );
+  const speak = () => sound.speak("hi", "হ্যালো", "bn", "arun");
+  speak();
+  assert.equal(sound.speaking(), false);
+  assert.equal(utterances.length, 0);
+  voices.push({ lang: "bn_IN", localService: true });
+  sound.setVolume(0.4);
+  speak();
+  assert.equal(utterances[0].voice, voices[2]);
+  assert.equal(utterances[0].volume, 0.4);
+  speak();
+  assert.equal(cancel.mock.callCount(), 1);
+  utterances[0].onend();
+  assert.equal(sound.speaking(), true);
+  sound.setVoice(false);
+  speak();
+  assert.equal(sound.speaking(), false);
+  assert.equal(utterances.length, 2);
+  sound.setVoice(true);
+  speak();
+  sound.setPaused(true);
+  assert.equal(sound.speaking(), false);
+});
+
+test("bundled audio wins, retries a compatible format, caches and stops on mute", async (t) => {
+  const { sound, voices, starts, utterances } = setup(t, {
+    "../voices/en/intro.mp3": "/bad.mp3",
+    "../voices/en/intro.ogg": "/good.ogg",
+  });
+  voices.push({ lang: "en-IN", localService: true });
+  const fetch = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.equal(opts.mode, "same-origin");
+    assert.equal(opts.redirect, "error");
+    assert.equal(opts.credentials, "omit");
+    return new Response("test", { status: url === "/bad.mp3" ? 404 : 200 });
+  });
+  sound.unlock();
+  const speak = () => sound.speak("intro", "Hello", "en", "aed", -0.25);
+  speak();
+  assert.equal(sound.speaking(), true);
+  await flush();
+  const first = starts.at(-1);
+  assert.ok(first.buffer.clip);
+  first.onended();
+  assert.equal(sound.speaking(), false);
+  speak();
+  await flush();
+  assert.equal(starts.at(-1).buffer, first.buffer);
+  assert.equal(
+    fetch.mock.calls.filter((c) => c.arguments[0] === "/good.ogg").length,
+    1,
+  );
+  assert.equal(utterances.length, 0);
+  sound.setVolume(0);
+  assert.equal(starts.at(-1).stopped, true);
+  assert.equal(sound.speaking(), false);
+});
+
+test("switching scenes during a load cannot resurrect audio or start fallback speech", async (t) => {
+  const { sound, voices, starts, utterances } = setup(t, {
+    "../voices/hi/question.wav": "/question.wav",
+  });
+  const { promise, resolve } = Promise.withResolvers();
+  const fetch = t.mock.method(globalThis, "fetch", () => promise);
+  voices.push({ lang: "hi-IN", localService: true });
+  sound.unlock();
+  sound.scene("pain");
+  sound.speak("question", "नमस्ते", "hi", "coach");
+  sound.scene("review");
+  assert.equal(fetch.mock.calls[0].arguments[1].signal.aborted, true);
+  resolve(new Response("test"));
+  await flush();
+  assert.equal(sound.speaking(), false);
+  assert.ok(!starts.some((s) => s.buffer?.clip));
+  assert.equal(utterances.length, 0);
+});
+
+test("production accepts only safe dialogue records", () => {
+  const good = { actor: "mira", text: "Hello" };
+  assert.throws(() => plan({ en: { "../bad": good } }, "en"));
+  assert.throws(() => plan({ en: { old: "legacy" } }, "en"));
+  assert.throws(() =>
+    plan({ en: { id: { ...good, actor: "someone" } } }, "en"),
+  );
+  assert.throws(() =>
+    plan({ en: { id: { ...good, text: "x".repeat(2501) } } }, "en"),
+  );
+  assert.throws(() => plan({ en: { id: good } }, "es"));
+});
+
+test("draft tool defaults to no writes or requests, preflights cast, skips existing files", async (t) => {
+  const hi = {
+    hello: { actor: "mira", text: "नमस्ते" },
+    reply: { actor: "arun", text: "हाँ" },
+    done: { actor: "coach", text: "शाबाश" },
+  };
+  t.mock.method(console, "log", () => {});
+  t.mock.method(fs, "readFile", async (url) => {
+    assert.ok(url.pathname.endsWith("/src/dialogue.json"));
+    return JSON.stringify({ hi });
+  });
+  t.mock.method(fs, "access", async (url) => {
+    if (!url.pathname.endsWith("/done.mp3"))
+      throw Object.assign(Error("missing"), { code: "ENOENT" });
+  });
+  const mkdir = t.mock.method(fs, "mkdir", async () => {});
+  const write = t.mock.method(fs, "writeFile", async () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ audios: [Buffer.from("audio").toString("base64")] }),
+  );
+  const env = {
+    SARVAM_API_KEY: "mock",
+    SARVAM_MODEL: "mock",
+    SARVAM_SPEAKER_MIRA: "one",
+  };
+  await produce("hi");
+  await assert.rejects(produce("hi", true, env), /SARVAM_SPEAKER_ARUN/);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal(mkdir.mock.callCount(), 0);
+  assert.equal(write.mock.callCount(), 0);
+  await produce("hi", true, { ...env, SARVAM_SPEAKER: "two" });
+  const bodies = fetch.mock.calls.map((c) => JSON.parse(c.arguments[1].body));
+  assert.deepEqual(
+    bodies.map((b) => b.speaker),
+    ["one", "two"],
+  );
+  assert.equal(bodies[0].language_code, "hi-IN");
+  assert.equal(bodies[0].output_audio_codec, "mp3");
+  assert.equal(bodies[0].text, hi.hello.text);
+  assert.equal(write.mock.callCount(), 2);
+  const [url, bytes, options] = write.mock.calls[0].arguments;
+  assert.ok(url.pathname.endsWith("/voice-drafts/hi/hello.mp3"));
+  assert.equal(options.flag, "wx");
+  assert.equal(bytes.toString(), "audio");
+});

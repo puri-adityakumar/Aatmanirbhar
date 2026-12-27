@@ -1,4 +1,18 @@
-import { room, legs as legPositions } from "./drill.ts";
+import { room, legs as deskLegs } from "./motion/room.ts";
+import { framing } from "./motion/shot.js";
+import { createActor } from "./cast/index.js";
+import { createBrace } from "./props/brace.js";
+import { createHands } from "./props/index.js";
+import { equipment, visitorChair } from "./props/staging.js";
+import { arunAt, miraAt, playerAt, medicAt } from "./game/direction.ts";
+import {
+  patient,
+  focus,
+  quakeAmount,
+  compressionDepth,
+  compressing,
+  nearPatient,
+} from "./game/engine.ts";
 import { furnish } from "./room.js";
 import * as T from "three";
 import { buildDesk } from "./desk.js";
@@ -29,40 +43,27 @@ function buildRoom(scene, kit) {
   };
   box(scene, floor, 8, 0.04, 7, 0, -0.77, 0);
   const legs = [];
-  for (const [x, z] of legPositions) {
+  for (const { left, right, front, back } of deskLegs) {
+    const x = (left + right) / 2,
+      z = (front + back) / 2;
     legs.push(box(scene, matWood, 0.079, 0.708, 0.079, x, -0.395, z, 0.003));
     contact(scene, x, z, 0.24, 0.24, 0.59, 6, -0.749);
   }
   flatMerge(legs, scene, matWood);
-  for (const x of [-0.608, 0.686])
-    box(scene, matWood, 0.049, 0.09, 0.72, x, -0.082, 0.07, 0.002);
+  for (const x of [-0.608, 0.686]) box(scene, matWood, 0.049, 0.09, 0.72, x, -0.082, 0.07, 0.002);
   box(scene, matWood, 1.3, 0.105, 0.04, 0.04, -0.091, -0.293, 0.002);
   box(scene, matWood, 1.3, 0.064, 0.04, 0.04, -0.07, 0.427, 0.002);
   // Low storage cabinet and binders beyond the desk.
   const cabinet = std("#cfd2bd", 0.63);
   const storage = group(0.79, -0.75, -2.29, -0.02);
-  for (const y of [0.065, 0.45, 0.82])
-    box(storage, matWood, 1.53, 0.032, 0.401, 0, y, 0, 0.003);
-  for (const x of [-0.74, 0, 0.74])
-    box(storage, cabinet, 0.032, 0.715, 0.38, x, 0.431, 0);
+  for (const y of [0.065, 0.45, 0.82]) box(storage, matWood, 1.53, 0.032, 0.401, 0, y, 0, 0.003);
+  for (const x of [-0.74, 0, 0.74]) box(storage, cabinet, 0.032, 0.715, 0.38, x, 0.431, 0);
   box(storage, iron, 1.49, 0.78, 0.035, 0, 0.43, -0.18);
-  const books = ["#255660", "#bd512e", "#deab5f", "#ddd0ae", "#2e4048"].map(
-    (c) => std(c),
-  );
+  const books = ["#255660", "#bd512e", "#deab5f", "#ddd0ae", "#2e4048"].map((c) => std(c));
   for (let i = 0; i < 10; i++) {
     const x = i < 5 ? -0.63 + i * 0.095 : 0.085 + (i - 5) * 0.092;
     const h = 0.28 + 0.018 * Math.sin(i * 7);
-    box(
-      storage,
-      books[(i * 3) % 5],
-      0.084,
-      h,
-      0.285,
-      x,
-      0.467 + h / 2,
-      0.032,
-      0.003,
-    );
+    box(storage, books[(i * 3) % 5], 0.084, h, 0.285, x, 0.467 + h / 2, 0.032, 0.003);
     box(storage, cabinet, 0.046, 0.073, 0.004, x, 0.64, 0.175);
   }
   for (const x of [-0.37, 0.37]) {
@@ -77,167 +78,238 @@ function buildRoom(scene, kit) {
     depthWrite: false,
   });
   const blinds = group((0.98 * 0.62) / 0.85, 0.62, (0.28 * 0.62) / 0.85, -0.42);
-  for (const x of [
-    -1.1, -0.8, -0.57, -0.35, -0.195, 0.105, 0.298, 0.54, 0.88, 1.3,
-  ])
+  for (const x of [-1.1, -0.8, -0.57, -0.35, -0.195, 0.105, 0.298, 0.54, 0.88, 1.3])
     box(blinds, blindMaterial, 0.032, 0.012, 3.6, x, 0, 0);
   box(blinds, blindMaterial, 4, 0.012, 0.055, 0, 0.002, -0.205);
   return animate;
 }
 
+const v = (...args) => new T.Vector3(...args);
 export async function createOffice(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
+    powerPreference: "high-performance",
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  renderer.autoClear = false;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.97;
-  const camera = new T.PerspectiveCamera(35, 1, 0.012, 15);
+  renderer.toneMappingExposure = 0.98;
+  const camera = new T.PerspectiveCamera(58, 1, 0.012, 20);
   const scene = new T.Scene();
   scene.background = new T.Color("#244c4e");
   const sun = new T.DirectionalLight(0xffebca, 4.9);
-  sun.position.set(0.98, 0.85, 0.28).multiplyScalar(2);
+  sun.position.set(0.98, 0.85, 0.28).multiplyScalar(5);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -1.35,
-    right: 1.35,
-    top: 1.1,
-    bottom: -1.25,
+    left: -4.6,
+    right: 4.6,
+    top: 4.6,
+    bottom: -4.6,
     near: 0.1,
-    far: 5.4,
+    far: 14,
   });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.00012;
-  sun.shadow.normalBias = 0.00056;
+  sun.shadow.normalBias = 0.003;
   sun.shadow.radius = 1.6;
-  scene.add(sun, new T.HemisphereLight(0xd1edff, 0xffcc99, 0.68));
+  scene.add(sun, new T.HemisphereLight(0xd1edff, 0xffcc99, 0.73));
   const kit = await buildDesk(scene, renderer, maps);
   const animateRoom = buildRoom(scene, kit);
-  scene.environmentIntensity = 0.205;
-
-  const target = new T.Vector3();
-  let dx = 0,
-    dy = 0,
-    drag = null,
-    frame = 0;
-  let eyeHeight = 0.82,
-    playing = false,
-    pose,
-    previous = 0,
-    reduced = false;
-  const resize = () => {
-    camera.aspect = canvas.clientWidth / canvas.clientHeight;
-    renderer.setPixelRatio(
-      Math.min(playing ? 1.15 : 1.6, window.devicePixelRatio),
-    );
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  };
-  function relight() {
-    // Tight shadows for close-ups, room-sized frustum for exploration.
-    const size = playing ? 4.6 : 1.35;
-    sun.position.set(0.98, 0.85, 0.28).multiplyScalar(playing ? 5 : 2);
-    Object.assign(sun.shadow.camera, {
-      left: -size,
-      right: size,
-      top: size,
-      bottom: -size,
-      far: playing ? 14 : 5.4,
+  scene.environmentIntensity = 0.22;
+  const chair = visitorChair(scene, kit),
+    kitAED = equipment(scene);
+  const shot = framing(camera);
+  const cast = {};
+  for (const who of ["mira", "arun", "player", "medic"]) {
+    cast[who] = createActor(who);
+    scene.add(cast[who].root);
+  }
+  const overlay = new T.Scene(),
+    eye = new T.PerspectiveCamera(66, 1, 0.006, 1.42);
+  const hands = createHands();
+  const brace = createBrace();
+  scene.add(brace.root);
+  const key = new T.DirectionalLight(0xffebca, 3.4);
+  key.position.set(1, 1.4, 0.25);
+  overlay.environment = scene.environment;
+  overlay.environmentIntensity = 0.23;
+  overlay.add(new T.HemisphereLight(0xd1edff, 0xffcc99, 0.87), key, hands.root);
+  const size = v();
+  let quality = "",
+    prevRun,
+    lastShadow = -1,
+    scale = 1,
+    slow = 0,
+    fast = 0;
+  function resize(options, menu) {
+    const width = canvas.clientWidth || 1,
+      height = canvas.clientHeight || 1;
+    const cap = quality === "high" ? 2 : quality === "low" ? 0.74 : menu ? 1.5 : 1.4;
+    const pixels = (quality === "high" ? 4.2 : quality === "low" ? 0.72 : menu ? 2.6 : 1.86) * 1e6;
+    const ratio =
+      Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(pixels / (width * height))) *
+      (quality === "auto" && !menu ? scale : 1);
+    const w = Math.max(1, Math.floor(width * ratio)),
+      h = Math.max(1, Math.floor(height * ratio));
+    if (w !== size.x || h !== size.y) {
+      size.set(w, h, 0);
+      renderer.setSize(w, h, false);
+    }
+    camera.aspect = eye.aspect = width / height;
+  }
+  function balance(dt) {
+    if (dt > 0.041) {
+      slow++;
+      fast = 0;
+    } else if (dt < 0.021) {
+      fast++;
+      slow = Math.max(slow - 1, 0);
+    } else {
+      slow = Math.max(0, slow - 1);
+      fast = 0;
+    }
+    if (slow > 14 && scale > 0.56) {
+      scale = Math.max(0.56, scale - 0.14);
+      slow = 0;
+    }
+    if (fast > 190 && scale < 1) {
+      scale = Math.min(1, scale + 0.08);
+      fast = 0;
+    }
+  }
+  function animate(who, data, t, dt, speaking) {
+    const a = cast[who];
+    a.root.visible = !!data;
+    if (!data) return;
+    a.root.position.set(data.x, -0.75, data.z);
+    a.root.rotation.y = data.yaw;
+    a.update({ ...data, time: t, dt, talking: speaking === who });
+  }
+  function draw(r, menu, options, dt, time, speaker) {
+    const still = options.reduced;
+    const changed = prevRun !== r || quality !== options.quality;
+    if (changed) {
+      quality = options.quality;
+      prevRun = r;
+      lastShadow = -1;
+      for (const a of Object.values(cast)) a.root.children[0].castShadow = quality !== "low";
+      dt = 0;
+    }
+    if (!menu && dt > 0 && quality === "auto") balance(dt);
+    resize(options, menu);
+    const t = menu ? (still ? 0 : time) : r.elapsed;
+    const visibility = shot.frame(r, menu, dt, options, t);
+    const person = playerAt(r),
+      arun = arunAt(r),
+      mira = miraAt(r);
+    let hero = visibility ? person : null;
+    if (menu) {
+      if (r.story === "quake") {
+        Object.assign(arun, { x: -0.83, z: -0.72, yaw: 1.23, lookYaw: 0.11 });
+        Object.assign(mira, { x: 0.87, z: -0.53, yaw: -1.07, lookYaw: -0.28 });
+        if (!still) speaker = t % 12 < 3 ? "mira" : t % 12 > 6 && t % 12 < 9 ? "arun" : null;
+      }
+      if (r.story === "pain") {
+        Object.assign(mira, { x: -0.88, z: -0.86, yaw: -0.84, pose: "phone", lookYaw: 0 });
+        Object.assign(arun, { yaw: 0.29, lookYaw: -0.12 });
+      }
+      if (r.story === "arrest") {
+        Object.assign(mira, {
+          x: patient.x - 0.54,
+          z: -0.63,
+          yaw: 1.09,
+          pose: "kneel",
+          lookPitch: 0.44,
+        });
+        Object.assign(arun, { pose: "supine" });
+        hero = {
+          ...person,
+          x: patient.x + 0.35,
+          z: patient.z,
+          yaw: -Math.PI / 2,
+          pose: "compress",
+        };
+      }
+    }
+    animate("mira", mira, t, dt, speaker);
+    animate("arun", arun, t, dt, speaker);
+    animate("player", hero, t, dt, speaker);
+    animate("medic", menu ? null : medicAt(r), t, dt, speaker);
+    kitAED.update(r, mira, still, menu);
+    chair.visible = r.story === "pain";
+    const power = still ? 0 : quakeAmount(r);
+    kit.animate(t, power);
+    const fetchAge = r.fetchAt < 0 ? 0 : r.elapsed - r.fetchAt;
+    const entryAge = r.responderAt < 0 ? 0 : r.elapsed - r.responderAt;
+    const smooth = T.MathUtils.smoothstep;
+    animateRoom(t, power, {
+      aedTaken: fetchAge >= 4.4,
+      cabinetOpen: smooth(fetchAge, 3.36, 4.08) * (1 - smooth(fetchAge, 5.21, 5.9)),
+      doorOpen: smooth(entryAge, 0, 0.55),
     });
-    sun.shadow.camera.updateProjectionMatrix();
-    sun.shadow.normalBias = playing ? 0.003 : 0.00056;
-    renderer.shadowMap.needsUpdate = true;
-    resize();
-  }
-  function draw(now) {
-    const dt = Math.min(0.25, (now - previous) / 1000);
-    previous = now;
-    const narrow = camera.aspect < 0.87;
-    if (playing) {
-      const height = pose.crouched ? -0.4 : 0.82;
-      eyeHeight = reduced
-        ? height
-        : T.MathUtils.damp(eyeHeight, height, 14, dt);
-      // Once inside, never let the camera cross the wood.
-      if (pose.sheltered) eyeHeight = height;
-      camera.position.set(pose.x, eyeHeight, pose.z);
-      const headTilt = pose.crouched ? 0.31 : 0;
-      camera.rotation.set(
-        T.MathUtils.clamp(pose.pitch + headTilt, -1.22, 1.28),
-        -pose.yaw,
-        0,
-        "YXZ",
-      );
-      camera.fov = narrow ? 84 : 68;
-      camera.updateProjectionMatrix();
-    } else {
-      const sphere = new T.Spherical(0.577, 0.99 + dy, 0.22 + dx);
-      target.set(-0.014, 0.047, 0.028);
-      camera.position.setFromSpherical(sphere).add(target);
-      camera.lookAt(target);
-      camera.fov = narrow ? 46 : 32;
-      camera.updateProjectionMatrix();
-      camera.projectionMatrix.elements[8] = narrow
-        ? 0
-        : -Math.min(0.358, 0.29 * camera.aspect);
-      camera.projectionMatrix.elements[9] = narrow ? -0.325 : -0.035;
-    }
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    const motion = playing && !reduced ? 1 : 0;
-    kit.animate(pose?.elapsed ?? 0, motion);
-    animateRoom(pose?.elapsed ?? 0, motion);
-    renderer.render(scene, camera);
-  }
-  function invalidate() {
-    if (!frame)
-      frame = requestAnimationFrame((now) => {
-        frame = 0;
-        draw(now);
+    const post = r.gripLeg;
+    const g = r.elapsed - r.gripSince;
+    brace.root.visible = !!post && r.grip && !visibility && !menu && g > 0.15;
+    if (brace.root.visible) {
+      brace.update({
+        leg: { x: post.x, y: -0.452, z: post.z },
+        eye: camera.position,
+        side: post.side,
+        amount: still ? 1 : smooth(g, 0.16, 0.63),
       });
+    }
+    const dynamic = quality !== "low" && (!menu || !still);
+    if (
+      lastShadow < 0 ||
+      (dynamic &&
+        (t - lastShadow > 1 / (menu ? 8 : quality === "high" ? 60 : 24) || t < lastShadow))
+    ) {
+      lastShadow = t;
+      renderer.shadowMap.needsUpdate = true;
+    }
+    renderer.clear();
+    renderer.render(scene, camera);
+    if (visibility || menu || brace.root.visible) {
+      hands.root.visible = false;
+      return;
+    }
+    let action = person.pose;
+    if (focus(r)) {
+      action = r.stage === "check" ? "check" : compressing(r) || r.contact ? "compress" : "idle";
+    } else if (r.story === "quake" && r.motor.crouched) {
+      action = r.grip ? "grip" : "crawl";
+    } else if (r.story === "pain" && nearPatient(r) && r.progress > 0) action = "reach";
+    if (action === "point") action = "reach";
+    hands.update({
+      time: t,
+      dt,
+      pose: action,
+      phase: r.motor.phase,
+      amount: r.grip ? 1 : compressionDepth(r),
+      aspect: camera.aspect,
+      fov: camera.fov,
+      reduced: still,
+    });
+    if (hands.root.visible) {
+      eye.fov = camera.fov;
+      eye.updateProjectionMatrix();
+      renderer.clearDepth();
+      renderer.render(overlay, eye);
+    }
   }
-  new ResizeObserver(() => {
-    resize();
-    invalidate();
-  }).observe(canvas);
-  canvas.onpointerdown = (e) => {
-    if (drag) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    canvas.setPointerCapture(e.pointerId);
-  };
-  canvas.onpointermove = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    const x = (e.clientX - drag.x) / canvas.clientWidth,
-      y = (e.clientY - drag.y) / canvas.clientHeight;
-    drag.x = e.clientX;
-    drag.y = e.clientY;
-    if (playing) {
-      pose.yaw += x * 3.3;
-      pose.pitch = T.MathUtils.clamp(pose.pitch - y * 2.1, -1.25, 1.05);
-    } else {
-      dx = T.MathUtils.clamp(dx - x * 1.6, -0.45, 0.75);
-      dy = T.MathUtils.clamp(dy + y, -0.26, 0.27);
-      invalidate();
-    }
-  };
-  canvas.onlostpointercapture = (e) => {
-    if (drag?.id === e.pointerId) drag = null;
-  };
-  relight();
-  draw(performance.now());
-  return (state, still) => {
-    pose = state;
-    reduced = still;
-    if (playing !== (state.phase === "play")) {
-      playing = !playing;
-      dx = dy = 0;
-      eyeHeight = 0.82;
-      drag = null;
-      relight();
-    }
-    if (playing) draw(performance.now());
-    else invalidate();
-  };
+  function marker(r) {
+    if (r.stage === "place") return shot.screen(v(patient.x + r.handX, -0.49, patient.z + r.handZ));
+    if (r.stage === "shock") return shot.screen(kitAED.button());
+    if (r.stage === "shake") return shot.screen(v(0.04, r.motor.crouched ? -0.414 : 0.1, 0.15));
+    if (r.story === "quake") return shot.screen(v(0.5, -0.04, 2.12));
+    if (r.story === "pain")
+      return shot.screen(v(patient.x, r.restAt < 0 ? 0.48 : 0.13, patient.z + 0.34));
+    return shot.screen(v(patient.x, -0.39, patient.z));
+  }
+  return { draw, marker, place: shot.place };
 }

@@ -27,6 +27,7 @@ const licenses = await Promise.all(
 );
 licenses.push(await readFile("public/office/CREDITS.md", "utf8"));
 const html = page.source
+  .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, "")
   .replace(
     /<script type="module"[^>]*src="[^"]+"><\/script>/,
     () =>

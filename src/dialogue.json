@@ -1,0 +1,440 @@
+{
+  "en": {
+    "tea": {
+      "actor": "mira",
+      "text": "Your tea’s getting cold."
+    },
+    "rumble": {
+      "actor": "mira",
+      "text": "Wait. Did you feel that?"
+    },
+    "quake": {
+      "actor": "mira",
+      "text": "It’s an earthquake!"
+    },
+    "drop": {
+      "actor": "mira",
+      "text": "Get down on your hands and knees!"
+    },
+    "crawl": {
+      "actor": "mira",
+      "text": "Crawl under the desk. Cover your head and neck."
+    },
+    "grip": {
+      "actor": "mira",
+      "text": "Hold on to the desk until the shaking stops."
+    },
+    "glass": {
+      "actor": "mira",
+      "text": "Watch out for the glass. Stay away from the windows!"
+    },
+    "door": {
+      "actor": "mira",
+      "text": "Stay inside! The doorway won’t protect you."
+    },
+    "stay": {
+      "actor": "mira",
+      "text": "It’s still shaking! Stay down and hold on."
+    },
+    "quiet": {
+      "actor": "mira",
+      "text": "It stopped. Is everyone okay?"
+    },
+    "safe": {
+      "actor": "arun",
+      "text": "I’m okay. Watch out for aftershocks."
+    },
+    "pressure": {
+      "actor": "arun",
+      "text": "Something’s wrong. My chest feels really tight."
+    },
+    "answer": {
+      "actor": "arun",
+      "text": "Yes, I can hear you. It still hurts."
+    },
+    "help": {
+      "actor": "mira",
+      "text": "I’ve got my phone. What can I do?"
+    },
+    "urgent": {
+      "actor": "coach",
+      "text": "Get emergency help now. Call one one two."
+    },
+    "calling": {
+      "actor": "mira",
+      "text": "I’m calling one one two for an ambulance."
+    },
+    "connected": {
+      "actor": "coach",
+      "text": "The emergency team has your location."
+    },
+    "guide": {
+      "actor": "mira",
+      "text": "I’ll meet the ambulance crew at the entrance."
+    },
+    "rest": {
+      "actor": "arun",
+      "text": "I’ll sit here. Could you stay with me?"
+    },
+    "watch": {
+      "actor": "coach",
+      "text": "Let him rest. Stay close and watch his breathing."
+    },
+    "awake": {
+      "actor": "coach",
+      "text": "He’s answering you. Don’t start CPR. Stay with him."
+    },
+    "still": {
+      "actor": "arun",
+      "text": "I’m still here. Thank you for staying."
+    },
+    "fall": {
+      "actor": "mira",
+      "text": "Arun! Can you hear me?"
+    },
+    "check": {
+      "actor": "coach",
+      "text": "Tap his shoulder, call out and check for normal breathing."
+    },
+    "gasp": {
+      "actor": "mira",
+      "text": "No response. He’s only gasping."
+    },
+    "fetch": {
+      "actor": "mira",
+      "text": "I’ll bring the defibrillator!"
+    },
+    "both": {
+      "actor": "mira",
+      "text": "I’m calling one one two and getting the defibrillator!"
+    },
+    "place": {
+      "actor": "coach",
+      "text": "Stack your hands at the centre of the chest, on the lower half of the breastbone."
+    },
+    "push": {
+      "actor": "coach",
+      "text": "Push hard and fast. Let the chest rise fully each time."
+    },
+    "pads": {
+      "actor": "mira",
+      "text": "Keep going. I’m putting the pads on."
+    },
+    "clear": {
+      "actor": "aed",
+      "text": "Stand clear. Do not touch the patient."
+    },
+    "analyse": {
+      "actor": "aed",
+      "text": "Analysing heart rhythm."
+    },
+    "shock": {
+      "actor": "aed",
+      "text": "Shock advised. Stand clear. Press the flashing button."
+    },
+    "noShock": {
+      "actor": "aed",
+      "text": "No shock advised. Resume CPR now."
+    },
+    "resume": {
+      "actor": "aed",
+      "text": "Shock delivered. Resume CPR now."
+    },
+    "takeover": {
+      "actor": "coach",
+      "text": "The ambulance team has taken over."
+    }
+  },
+  "hi": {
+    "tea": {
+      "actor": "mira",
+      "text": "तुम्हारी चाय ठंडी हो रही है।"
+    },
+    "rumble": {
+      "actor": "mira",
+      "text": "रुको। तुम्हें भी झटका लगा?"
+    },
+    "quake": {
+      "actor": "mira",
+      "text": "भूकंप आ रहा है!"
+    },
+    "drop": {
+      "actor": "mira",
+      "text": "हाथों और घुटनों के बल नीचे झुको!"
+    },
+    "crawl": {
+      "actor": "mira",
+      "text": "मेज़ के नीचे जाओ। सिर और गर्दन ढक लो।"
+    },
+    "grip": {
+      "actor": "mira",
+      "text": "झटके रुकने तक मेज़ को पकड़े रहो।"
+    },
+    "glass": {
+      "actor": "mira",
+      "text": "काँच टूट सकता है। खिड़की से दूर रहो!"
+    },
+    "door": {
+      "actor": "mira",
+      "text": "अंदर रहो! दरवाज़े की चौखट तुम्हें नहीं बचाएगी।"
+    },
+    "stay": {
+      "actor": "mira",
+      "text": "अभी भी झटके आ रहे हैं! नीचे रहो और मेज़ पकड़े रहो।"
+    },
+    "quiet": {
+      "actor": "mira",
+      "text": "झटके रुक गए। सब ठीक हैं?"
+    },
+    "safe": {
+      "actor": "arun",
+      "text": "मैं ठीक हूँ। फिर से झटके आ सकते हैं।"
+    },
+    "pressure": {
+      "actor": "arun",
+      "text": "कुछ ठीक नहीं लग रहा। सीने में बहुत दबाव है।"
+    },
+    "answer": {
+      "actor": "arun",
+      "text": "हाँ, सुन रहा हूँ। दर्द अभी भी है।"
+    },
+    "help": {
+      "actor": "mira",
+      "text": "मेरे पास फ़ोन है। मैं क्या करूँ?"
+    },
+    "urgent": {
+      "actor": "coach",
+      "text": "अभी एम्बुलेंस बुलाइए। एक एक दो पर फ़ोन कीजिए।"
+    },
+    "calling": {
+      "actor": "mira",
+      "text": "मैं एम्बुलेंस के लिए एक एक दो पर फ़ोन कर रही हूँ।"
+    },
+    "connected": {
+      "actor": "coach",
+      "text": "आपकी जगह की जानकारी आपातकालीन टीम को मिल गई है।"
+    },
+    "guide": {
+      "actor": "mira",
+      "text": "मैं गेट पर एम्बुलेंस की टीम से मिलती हूँ।"
+    },
+    "rest": {
+      "actor": "arun",
+      "text": "मैं यहीं बैठता हूँ। मेरे पास रहोगे?"
+    },
+    "watch": {
+      "actor": "coach",
+      "text": "उन्हें आराम करने दीजिए। पास रहिए और साँस पर ध्यान दीजिए।"
+    },
+    "awake": {
+      "actor": "coach",
+      "text": "वो जवाब दे रहे हैं। सीपीआर मत कीजिए। उनके पास रहिए।"
+    },
+    "still": {
+      "actor": "arun",
+      "text": "हाँ, मैं सुन रहा हूँ। साथ रहने के लिए शुक्रिया।"
+    },
+    "fall": {
+      "actor": "mira",
+      "text": "अरुण! मेरी आवाज़ सुनाई दे रही है?"
+    },
+    "check": {
+      "actor": "coach",
+      "text": "कंधे पर थपथपाकर आवाज़ दीजिए। देखिए साँस सामान्य है या नहीं।"
+    },
+    "gasp": {
+      "actor": "mira",
+      "text": "कोई जवाब नहीं। बस हाँफ रहे हैं।"
+    },
+    "fetch": {
+      "actor": "mira",
+      "text": "मैं डिफ़िब्रिलेटर लाती हूँ!"
+    },
+    "both": {
+      "actor": "mira",
+      "text": "मैं एक एक दो पर फ़ोन कर रही हूँ और डिफ़िब्रिलेटर ला रही हूँ!"
+    },
+    "place": {
+      "actor": "coach",
+      "text": "छाती के बीच में, सीने की हड्डी के निचले आधे हिस्से पर एक हाथ के ऊपर दूसरा हाथ रखें।"
+    },
+    "push": {
+      "actor": "coach",
+      "text": "तेज़ी से ज़ोर लगाकर दबाएँ। हर बार छाती पूरी तरह ऊपर आने दें।"
+    },
+    "pads": {
+      "actor": "mira",
+      "text": "दबाते रहो। मैं पैड लगा रही हूँ।"
+    },
+    "clear": {
+      "actor": "aed",
+      "text": "दूर हटें। मरीज़ को न छुएँ।"
+    },
+    "analyse": {
+      "actor": "aed",
+      "text": "दिल की धड़कन की जाँच हो रही है।"
+    },
+    "shock": {
+      "actor": "aed",
+      "text": "शॉक देना है। दूर रहें। चमकता बटन दबाएँ।"
+    },
+    "noShock": {
+      "actor": "aed",
+      "text": "शॉक की ज़रूरत नहीं। अभी सीपीआर फिर शुरू करें।"
+    },
+    "resume": {
+      "actor": "aed",
+      "text": "शॉक दिया गया। अभी सीपीआर फिर शुरू करें।"
+    },
+    "takeover": {
+      "actor": "coach",
+      "text": "एम्बुलेंस की टीम ने ज़िम्मा संभाल लिया है।"
+    }
+  },
+  "bn": {
+    "tea": {
+      "actor": "mira",
+      "text": "তোমার চা ঠান্ডা হয়ে যাচ্ছে।"
+    },
+    "rumble": {
+      "actor": "mira",
+      "text": "দাঁড়াও। তুমিও কি টের পেলে?"
+    },
+    "quake": {
+      "actor": "mira",
+      "text": "ভূমিকম্প হচ্ছে!"
+    },
+    "drop": {
+      "actor": "mira",
+      "text": "হাত আর হাঁটুতে ভর দিয়ে নিচু হও!"
+    },
+    "crawl": {
+      "actor": "mira",
+      "text": "টেবিলের নিচে যাও। মাথা আর ঘাড় ঢেকে রাখো।"
+    },
+    "grip": {
+      "actor": "mira",
+      "text": "কাঁপুনি থামা পর্যন্ত টেবিলটা ধরে থাকো।"
+    },
+    "glass": {
+      "actor": "mira",
+      "text": "কাচ ভাঙতে পারে। জানালা থেকে দূরে থাকো!"
+    },
+    "door": {
+      "actor": "mira",
+      "text": "ভেতরে থাকো! দরজার চৌকাঠ তোমাকে বাঁচাবে না।"
+    },
+    "stay": {
+      "actor": "mira",
+      "text": "এখনও কাঁপছে! নিচু হয়ে টেবিল ধরে থাকো।"
+    },
+    "quiet": {
+      "actor": "mira",
+      "text": "কাঁপুনি থেমেছে। সবাই ঠিক আছো?"
+    },
+    "safe": {
+      "actor": "arun",
+      "text": "আমি ঠিক আছি। আবার কাঁপুনি হতে পারে।"
+    },
+    "pressure": {
+      "actor": "arun",
+      "text": "শরীরটা ভালো লাগছে না। বুকে খুব চাপ লাগছে।"
+    },
+    "answer": {
+      "actor": "arun",
+      "text": "হ্যাঁ, শুনতে পাচ্ছি। ব্যথা এখনও আছে।"
+    },
+    "help": {
+      "actor": "mira",
+      "text": "আমার কাছে ফোন আছে। আমি কী করব?"
+    },
+    "urgent": {
+      "actor": "coach",
+      "text": "এখনই অ্যাম্বুলেন্স ডাকুন। এক এক দুই নম্বরে ফোন করুন।"
+    },
+    "calling": {
+      "actor": "mira",
+      "text": "আমি অ্যাম্বুলেন্সের জন্য এক এক দুই নম্বরে ফোন করছি।"
+    },
+    "connected": {
+      "actor": "coach",
+      "text": "জরুরি পরিষেবার দল আপনার অবস্থান জেনে গেছে।"
+    },
+    "guide": {
+      "actor": "mira",
+      "text": "আমি গেটে অ্যাম্বুলেন্সের দলের সঙ্গে দেখা করব।"
+    },
+    "rest": {
+      "actor": "arun",
+      "text": "আমি এখানেই বসছি। আমার কাছে থাকবে?"
+    },
+    "watch": {
+      "actor": "coach",
+      "text": "ওঁকে বিশ্রাম নিতে দিন। কাছে থাকুন আর শ্বাস খেয়াল করুন।"
+    },
+    "awake": {
+      "actor": "coach",
+      "text": "উনি উত্তর দিচ্ছেন। সিপিআর করবেন না। ওঁর কাছে থাকুন।"
+    },
+    "still": {
+      "actor": "arun",
+      "text": "হ্যাঁ, শুনতে পাচ্ছি। কাছে থাকার জন্য ধন্যবাদ।"
+    },
+    "fall": {
+      "actor": "mira",
+      "text": "অরুণ! আমার কথা শুনতে পাচ্ছ?"
+    },
+    "check": {
+      "actor": "coach",
+      "text": "কাঁধে চাপড় দিয়ে ডাকুন। দেখুন শ্বাস স্বাভাবিক কি না।"
+    },
+    "gasp": {
+      "actor": "mira",
+      "text": "সাড়া নেই। শুধু হাঁপাচ্ছে।"
+    },
+    "fetch": {
+      "actor": "mira",
+      "text": "আমি ডিফিব্রিলেটর নিয়ে আসছি!"
+    },
+    "both": {
+      "actor": "mira",
+      "text": "আমি এক এক দুই নম্বরে ফোন করছি আর ডিফিব্রিলেটর আনছি!"
+    },
+    "place": {
+      "actor": "coach",
+      "text": "বুকের মাঝখানে, বুকের হাড়ের নিচের অর্ধেক অংশে এক হাতের ওপর অন্য হাত রাখুন।"
+    },
+    "push": {
+      "actor": "coach",
+      "text": "জোরে আর দ্রুত চাপ দিন। প্রতিবার বুক পুরোটা উঠতে দিন।"
+    },
+    "pads": {
+      "actor": "mira",
+      "text": "চাপ দিতে থাকো। আমি প্যাড লাগাচ্ছি।"
+    },
+    "clear": {
+      "actor": "aed",
+      "text": "সরে দাঁড়ান। রোগীকে ছোঁবেন না।"
+    },
+    "analyse": {
+      "actor": "aed",
+      "text": "হৃৎস্পন্দন পরীক্ষা করা হচ্ছে।"
+    },
+    "shock": {
+      "actor": "aed",
+      "text": "শক দিতে হবে। দূরে থাকুন। আলো জ্বলা বোতামটি টিপুন।"
+    },
+    "noShock": {
+      "actor": "aed",
+      "text": "শক লাগবে না। এখনই সিপিআর আবার শুরু করুন।"
+    },
+    "resume": {
+      "actor": "aed",
+      "text": "শক দেওয়া হয়েছে। এখনই সিপিআর আবার শুরু করুন।"
+    },
+    "takeover": {
+      "actor": "coach",
+      "text": "অ্যাম্বুলেন্সের দল দায়িত্ব নিয়েছে।"
+    }
+  }
+}

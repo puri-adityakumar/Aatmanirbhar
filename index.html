@@ -15,14 +15,43 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Aatmanirbhar · Emergency drills</title>
-    <script type="module" crossorigin src="./assets/index-BqwQnfGY.js"></script>
+    <!-- Keep the first paint independent of the game bundle, fonts and textures. -->
+    <style>html{background:#081d1c}#boot{z-index:20;color:#fffaf3;letter-spacing:-.045em;background:radial-gradient(at 50% 40%,#153734,#081d1c 74%);place-content:center;justify-items:center;font:700 clamp(24px,4.6vmin,38px)/1.2 Manrope,system-ui,sans-serif;transition:opacity .23s ease-out;display:grid;position:fixed;inset:0}#boot svg{width:clamp(60px,13vmin,104px);margin-bottom:.65em}#boot .pulse{stroke-dasharray:100;animation:1.9s ease-in-out infinite trace}#boot .track{background:#ffffff21;border-radius:4px;width:min(62vw,8em);height:3px;margin-top:1.2em;overflow:hidden}#boot .track span{height:100%;transform:scaleX(var(--loaded,0));transform-origin:0;background:#ff7850;transition:transform .18s ease-out;display:block}#boot.done{opacity:0;pointer-events:none}#boot a{color:#fffaf3;letter-spacing:normal;font:600 16px system-ui}@keyframes trace{0%{stroke-dashoffset:100px}48%,65%{stroke-dashoffset:0}to{stroke-dashoffset:-100px}}@media (prefers-reduced-motion:reduce){#boot,#boot .pulse,#boot .track span{transition:none;animation:none}}</style>
+    <script>
+      // Also offer recovery if the entry module itself was unavailable.
+      window.addEventListener("error", function onBootError(event) {
+        if (!(event.target instanceof HTMLScriptElement)) return;
+        const boot = document.getElementById("boot");
+        if (boot) {
+          boot.querySelector(".track").hidden = true;
+          boot.querySelector("a").hidden = false;
+        }
+      }, true);
+    </script>
+    <script type="module" crossorigin src="./assets/index-Bailmn3B.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CUMVnCll.css">
+    <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-Diffuse-CgJfTe1u.jpg">
+    <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-arm-DVlU8PZa.jpg">
+    <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-nor_gl-DhURCAW6.jpg">
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="./assets/poly_haven_studio-hdri-BOBjiwLB.hdr">
   </head>
   <body>
-    <div id="stage">
+    <div id="boot">
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path fill="#ff693f" d="M0 16C0 7 7 0 16 0h24v24c0 9-7 16-16 16H0z"/>
+        <g stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+          <path opacity=".32" d="M6 21h7l4-11 6 20 4-11h7"/>
+          <path class="pulse" pathLength="100" d="M6 21h7l4-11 6 20 4-11h7"/>
+        </g>
+      </svg>
+      <span>Aatmanirbhar</span>
+      <div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"><span></span></div>
+      <a href="" hidden>Retry</a>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
+    <div id="stage" inert>
       <canvas id="world" aria-hidden="true"></canvas>
       <div id="app"></div>
     </div>
-    <noscript>Enable JavaScript to play Aatmanirbhar.</noscript>
   </body>
 </html>

@@ -1,0 +1,29 @@
+{
+  "name": "aatmanirbhar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
+    "voices": "node scripts/voices.mjs",
+    "offline": "node scripts/offline.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/noto-sans-bengali": "6.0.0",
+    "@fontsource-variable/noto-sans-devanagari": "6.0.0",
+    "@fontsource-variable/space-grotesk": "6.0.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

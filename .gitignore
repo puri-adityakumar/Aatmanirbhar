@@ -11,3 +11,4 @@ playwright-report/
 test-results/
 # Review all locally generated clips before including them in a release
 voice-drafts/
+.vite/

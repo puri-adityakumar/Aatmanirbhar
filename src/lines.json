@@ -1,0 +1,56 @@
+{
+  "en": {
+    "alert": "The floor shakes. The cup starts to rattle.",
+    "tips": [
+      "An earthquake is shaking the office. Drop to your hands and knees.",
+      "You’re next to a sturdy desk. Crouch low.",
+      "Crawl under the desk. Protect your head and neck.",
+      "Hold on to the desk. Keep your head and neck covered."
+    ],
+    "holding": "You’re holding on. Keep your head and neck covered.",
+    "done": "The shaking has stopped.",
+    "wrong": {
+      "window": "Glass can shatter. Stay away from the windows and get low.",
+      "doorway": "Stay low and away from the exit. Doorways offer little protection from falling objects.",
+      "leave": "The office is still shaking. Stay covered and hold on.",
+      "stand": "Standing now puts you at risk of falling. Stay under cover and hold on.",
+      "release": "You let go while the room was shaking. Hold on until the shaking stops."
+    }
+  },
+  "hi": {
+    "alert": "फ़र्श हिल रहा है। कप खड़खड़ाने लगा है।",
+    "tips": [
+      "भूकंप आ रहा है। हाथों और घुटनों के बल झुकें।",
+      "आप मज़बूत मेज़ के पास हैं। नीचे झुकें।",
+      "मेज़ के नीचे जाएँ। सिर और गर्दन ढकें।",
+      "मेज़ को पकड़े रहें। सिर और गर्दन ढके रखें।"
+    ],
+    "holding": "मेज़ पकड़े रहें। सिर और गर्दन ढके रखें।",
+    "done": "झटके रुक गए हैं।",
+    "wrong": {
+      "window": "काँच टूट सकता है। खिड़की से दूर रहें और नीचे झुकें।",
+      "doorway": "दरवाज़े से दूर रहें। चौखट गिरती चीज़ों से नहीं बचाती।",
+      "leave": "झटके जारी हैं। आड़ में रहें और मेज़ पकड़ें।",
+      "stand": "खड़े होने से आप गिर सकते हैं। मेज़ के नीचे रहकर उसे पकड़े रहें।",
+      "release": "आपने मेज़ जल्दी छोड़ दी। झटके रुकने तक पकड़े रहें।"
+    }
+  },
+  "bn": {
+    "alert": "মেঝে কাঁপছে। কাপটা ঠকঠক করে উঠল।",
+    "tips": [
+      "ভূমিকম্প হচ্ছে। হাত ও হাঁটুর ওপর ভর দিয়ে নিচু হন।",
+      "কাছেই মজবুত টেবিল আছে। নিচু হন।",
+      "হামাগুড়ি দিয়ে টেবিলের নিচে যান। মাথা ও ঘাড় ঢাকুন।",
+      "টেবিল ধরে থাকুন। মাথা ও ঘাড় ঢেকে রাখুন।"
+    ],
+    "holding": "টেবিল ধরে থাকুন। মাথা ও ঘাড় ঢেকে রাখুন।",
+    "done": "কাঁপুনি থেমেছে।",
+    "wrong": {
+      "window": "কাচ ভেঙে যেতে পারে। জানালা থেকে দূরে থাকুন এবং নিচু হয়ে যান।",
+      "doorway": "দরজা থেকে দূরে থাকুন। চৌকাঠ পড়ন্ত জিনিস থেকে বাঁচায় না।",
+      "leave": "এখনও কাঁপছে। আশ্রয়ে থেকে টেবিল ধরে থাকুন।",
+      "stand": "দাঁড়ালে পড়ে যেতে পারেন। টেবিলের নিচে থেকে সেটি ধরে থাকুন।",
+      "release": "আপনি আগে ছেড়ে দিয়েছেন। কাঁপুনি থামা পর্যন্ত ধরে থাকুন।"
+    }
+  }
+}

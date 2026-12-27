@@ -1,13 +1,13 @@
 {
   "name": "Aatmanirbhar · Emergency drills",
   "short_name": "Aatmanirbhar",
-  "description": "Three interactive emergency drills in a Bengaluru office.",
+  "description": "Practise earthquake response, chest pain first aid and CPR in a 3D Bengaluru office. Includes speech and captions in nine languages.",
   "display": "fullscreen",
   "orientation": "landscape",
   "start_url": "./",
   "scope": "./",
-  "background_color": "#0d282a",
-  "theme_color": "#0d282a",
+  "background_color": "#081d1c",
+  "theme_color": "#081d1c",
   "icons": [
     { "src": "app-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

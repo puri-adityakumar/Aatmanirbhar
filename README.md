@@ -1,8 +1,10 @@
-# Aatmanirbhar · आत्मनिर्भर
+# <img src="src/mark.svg" width="36" height="36" alt="" align="absmiddle"> Aatmanirbhar &nbsp; × &nbsp; <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/sarvam-white.svg"><img src="docs/media/sarvam-black.svg" alt="Sarvam" width="152" height="24"></picture>
+
+**[Play Aatmanirbhar](https://puri-adityakumar.github.io/Aatmanirbhar/)** · English · हिन्दी · বাংলা
+
+An independent entry in the **Learning** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). *Aatmanirbhar* (आत्मनिर्भर) means self-reliant.
 
 Three emergencies, one Bengaluru office. Walk up to a coworker, take cover under a desk or put your hands on the chest of a collapsed adult. What you do in the room determines how the scene unfolds.
-
-**[Play Aatmanirbhar](https://puri-adityakumar.github.io/sarvam-hack/)** · English, हिन्दी, বাংলা · Built for the Learning track of the Sarvam Year-End Hackathon
 
 ![The opening scene with Arun and Mira in the Bengaluru office](docs/media/office.jpg)
 
@@ -55,4 +57,4 @@ Three.js, WebGL2 and custom shaders render the office and its animated cast. The
 
 Sarvam text-to-speech gives Mira, Arun, the coach and the AED their voices. All 108 clips ship with the game. See the [dialogue](src/dialogue.json) and [voice production notes](docs/voices.md).
 
-[Office materials](public/office/CREDITS.md) · [Third-party licences](public/licenses/)
+[Office materials](public/office/CREDITS.md) · [Third-party licences](public/licenses/) · [Sarvam wordmark](https://www.sarvam.ai/brand-guidelines)

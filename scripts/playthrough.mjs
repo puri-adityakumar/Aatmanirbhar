@@ -10,7 +10,7 @@ import { access } from "node:fs/promises";
 const dir = fileURLToPath(new URL("../dist/", import.meta.url));
 const touch = process.argv.includes("--touch");
 const offline = process.argv.includes("--offline");
-const local = "https://game.test/sarvam-hack/";
+const local = "https://game.test/Aatmanirbhar/";
 const pageFile = new URL("../dist/Aatmanirbhar.html", import.meta.url);
 await access(offline ? pageFile : new URL("../dist/index.html", import.meta.url));
 const browser = await chromium.launch({

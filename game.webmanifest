@@ -1,7 +1,7 @@
 {
   "name": "Aatmanirbhar · Emergency drills",
   "short_name": "Aatmanirbhar",
-  "description": "Practise earthquake response, chest pain first aid and CPR in a 3D Bengaluru office. Includes speech and captions in nine languages.",
+  "description": "Learn emergency response in interactive 3D drills. Try the controls at your own pace and play in nine languages.",
   "display": "fullscreen",
   "orientation": "landscape",
   "start_url": "./",

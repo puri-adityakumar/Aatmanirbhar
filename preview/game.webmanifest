@@ -1,0 +1,15 @@
+{
+  "name": "Aatmanirbhar · Emergency drills",
+  "short_name": "Aatmanirbhar",
+  "description": "Learn emergency response in interactive 3D drills. Try the controls at your own pace and play in nine languages.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#081d1c",
+  "theme_color": "#081d1c",
+  "icons": [
+    { "src": "app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

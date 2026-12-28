@@ -7,7 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="./assets/mark-Ce6h-Ej9.svg" />
     <meta
       name="description"
-      content="Practise earthquake response, chest pain first aid and adult CPR in a 3D Bengaluru office. Play with voices and captions in nine languages."
+      content="Learn emergency response in a 3D game. Try a guided walkthrough, practise at your own pace or take on a simulation in nine languages."
     />
     <link rel="manifest" href="./game.webmanifest" />
     <link rel="apple-touch-icon" href="./app-180.png" />
@@ -24,14 +24,27 @@
         const boot = document.getElementById("boot");
         if (boot) {
           boot.querySelector(".track").hidden = true;
-          boot.querySelector("a").hidden = false;
+          const link = boot.querySelector("a");
+          const labels = {
+            en: "Reload", hi: "फिर लोड करें", bn: "আবার লোড করুন", mr: "पुन्हा लोड करा",
+            gu: "ફરી લોડ કરો", ta: "மீண்டும் ஏற்று", te: "మళ్లీ లోడ్ చేయండి",
+            kn: "ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ", ml: "വീണ്ടും ലോഡ് ചെയ്യൂ"
+          };
+          let saved;
+          try { saved = JSON.parse(localStorage.getItem("aatmanirbhar/1"))?.language; }
+          catch { /* Storage can be disabled. */ }
+          const tags = [new URLSearchParams(location.search).get("lang"), saved,
+            ...navigator.languages.map(tag => tag.split(/[-_]/)[0].toLowerCase())];
+          link.lang = tags.find(tag => typeof tag === "string" && Object.hasOwn(labels, tag)) || "en";
+          link.textContent = labels[link.lang];
+          link.hidden = false;
         }
       }, true);
     </script>
-    <script type="module" crossorigin src="./assets/index-B54Rg4rg.js"></script>
+    <script type="module" crossorigin src="./assets/index-BjDCeWO2.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-core-B4aN8bWR.js">
     <link rel="modulepreload" crossorigin href="./assets/three-webgl-C8L4hM66.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-o5oJFW1m.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-GicYITzC.css">
     <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-Diffuse-0FFtea9u.jpg">
     <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-arm-BL0z37CJ.jpg">
     <link rel="preload" as="image" crossorigin="anonymous" href="./assets/oak_veneer_01-nor_gl-CuYfFIor.jpg">

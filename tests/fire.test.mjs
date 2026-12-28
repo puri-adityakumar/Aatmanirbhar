@@ -90,6 +90,22 @@ test("a right turn and forward motion also work, including reporting at the meet
   assert.equal(game.press({}, 1.6).result.passed, true);
 });
 
+test("arriving during a long call keeps the caption without replaying the reply", () => {
+  const game = play();
+  toHall(game);
+  toCourt(game);
+  game.press(d, 1.8);
+  assert.equal(game.press({ call: true }).speech, "connected");
+  assert.equal(game.press({}, 2.9).speech, undefined);
+  for (let i = 0; i < 240 && !game.state.met; i++) {
+    advance(game.state, { ...idle(), ...d }, 1 / 60, () => {}, true);
+  }
+  const frame = read(game.state, "hi");
+  assert.ok(game.state.met && !game.state.done);
+  assert.equal(frame.message, text.hi.reported);
+  assert.equal(frame.speech, undefined);
+});
+
 test("standing in smoke, the hot kitchen door, lift and turning back have recoverable practice consequences", () => {
   for (const mode of ["practice", "simulation"]) {
     for (const key of ["smoke", "hot", "lift", "return"]) {

@@ -292,7 +292,9 @@ export function read(s: Drill, language: Language): FieldFrame {
 
   // The opening voice is a practice hint. Do not give away the first
   // decision in Simulation or speak over an immediate hazard.
-  if (note === "reported" || s.met) frame.speech = "connected";
+  // The call owns the line. Arriving partway through the reply should
+  // keep the confirmation visible without starting the recording again.
+  if (note === "reported") frame.speech = "connected";
   else if (frame.danger && frame.message) frame.speech = "message";
   else if (s.mode === "practice" && stage === "alarm") frame.speech = "drop";
 

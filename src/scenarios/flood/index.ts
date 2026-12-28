@@ -1,3 +1,4 @@
+import { example } from "./example.ts";
 import * as T from "three";
 import { createActor } from "../../cast/index.js";
 import { fittings } from "../../environment/build.js";
@@ -45,17 +46,12 @@ function cameraRig(camera: T.PerspectiveCamera) {
       const sin = Math.sin(s.yaw),
         cos = Math.cos(s.yaw);
       const back = 2.25 * Math.cos(pitch);
-      ray.direction.set(
-        0.48 * cos - back * sin,
-        0.44 - 1.7 * Math.sin(pitch),
-        0.48 * sin + back * cos,
-      );
+      ray.direction.set(0.48 * cos - back * sin, 0.44 - 1.7 * Math.sin(pitch), 0.48 * sin + back * cos);
       let distance = ray.direction.length();
       ray.direction.normalize();
       for (const box of obstacles) {
         if (box.containsPoint(ray.origin)) distance = 0;
-        else if (ray.intersectBox(box, hit))
-          distance = Math.min(distance, hit.distanceTo(ray.origin));
+        else if (ray.intersectBox(box, hit)) distance = Math.min(distance, hit.distanceTo(ray.origin));
       }
       blend = T.MathUtils.smoothstep(distance, 0.4, 1.1);
       ray.at(distance * blend, camera.position);
@@ -68,7 +64,14 @@ function cameraRig(camera: T.PerspectiveCamera) {
 
 const flood: FieldDefinition = {
   id: "flood",
+  example,
   copy,
+  bindings(lang) {
+    return [
+      { action: "use", label: copy[lang].open },
+      { action: "use", label: copy[lang].tell },
+    ];
+  },
   create(renderer, mode, cue) {
     const state = start(mode);
     const scene = new T.Scene();
@@ -115,8 +118,8 @@ const flood: FieldDefinition = {
     scene.add(player.root, guide.root);
 
     return {
-      advance(input, dt) {
-        advance(state, input, dt, cue);
+      advance(input, dt, speaking) {
+        advance(state, input, dt, cue, speaking);
       },
       read(lang) {
         return read(state, lang);
@@ -126,6 +129,7 @@ const flood: FieldDefinition = {
         camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
         camera.fov = 67 + 14 * (1 - T.MathUtils.smoothstep(camera.aspect, 0.6, 1.2));
         camera.updateProjectionMatrix();
+        const opening = state.opened && state.gate < 1;
         updateSchool(prefs.language, state.gate);
         storm.update(time, state.time, prefs.reduced, prefs.quality === "low");
         player.root.visible = frame(state, prefs.view === "third", menu);
@@ -137,7 +141,14 @@ const flood: FieldDefinition = {
             time,
             phase: state.phase,
             speed: state.speed,
-            pose: state.speed > 2.05 ? "run" : state.speed > 0.01 ? "walk" : "idle",
+            pose:
+              opening || state.reportAt !== undefined
+                ? "point"
+                : state.speed > 2.05
+                  ? "run"
+                  : state.speed > 0.01
+                    ? "walk"
+                    : "idle",
           });
         }
         guide.root.rotation.y = Math.atan2(state.x - volunteer.x, state.z - volunteer.z);
@@ -151,6 +162,12 @@ const flood: FieldDefinition = {
         } finally {
           renderer.shadowMap.needsUpdate = dirty;
         }
+        if (!menu && prefs.view === "first")
+          return {
+            pose: opening ? "reach" : state.speed > 2.05 ? "run" : state.speed > 0.01 ? "walk" : "idle",
+            phase: state.phase,
+            fov: camera.fov,
+          };
       },
       dispose() {
         const materials = new Set<T.Material>();

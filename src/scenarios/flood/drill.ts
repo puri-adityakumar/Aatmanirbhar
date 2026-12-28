@@ -24,8 +24,7 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export function elevation(z: number) {
   const d = stairs.foot - z;
   return (
-    (clamp(d, 0, flight) + clamp(d - flight - stairs.landing, 0, flight)) *
-    (stairs.rise / stairs.run)
+    (clamp(d, 0, flight) + clamp(d - flight - stairs.landing, 0, flight)) * (stairs.rise / stairs.run)
   );
 }
 
@@ -81,8 +80,7 @@ function stage(s: Flood) {
 }
 
 function direction(s: Flood): FieldFrame["direction"] {
-  const target =
-    s.z <= top ? volunteer : { x: stairs.x, z: s.opened && s.x >= 2.05 ? top - 1 : 2.95 };
+  const target = s.z <= top ? volunteer : { x: stairs.x, z: s.opened && s.x >= 2.05 ? top - 1 : 2.95 };
   const angle = Math.atan2(target.x - s.x, s.z - target.z) - s.yaw;
   if (Math.cos(angle) < -0.72) return "down";
   if (Math.cos(angle) > 0.93) return "up";
@@ -108,6 +106,7 @@ export function read(s: Flood, language: Language): FieldFrame {
     speaker: step === "reply" ? c.volunteer : undefined,
     danger: !!warning,
   };
+  if (frame.message) frame.speech = "message";
   if (s.mode === "practice" && step !== "end" && step !== "reply") {
     frame.objective = c[step];
     if (!action) frame.direction = direction(s);
@@ -151,12 +150,15 @@ function move(s: Flood, dx: number, dz: number): Hazard | undefined {
   if (s.x === -4.72 && dx < -1e-6 && s.z > 4.6 && s.z < 7.6) return "wire";
 }
 
-export function advance(s: Flood, input: Input, dt: number, cue: (id: Cue) => void) {
+export function advance(s: Flood, input: Input, dt: number, cue: (id: Cue) => void, speaking = false) {
   if (s.finished || dt <= 0) return;
   s.time += dt;
   const log = (key: Event) => s.events.push({ at: s.time, key });
   if (s.reportAt !== undefined) {
-    if (s.time - s.reportAt >= 2.8) s.finished = "safe";
+    // Keep the reply on screen long enough to hear it. A stuck system
+    // speech event cannot prevent the review from appearing.
+    const seconds = s.time - s.reportAt;
+    if (seconds >= 2.8 && (!speaking || seconds >= 7)) s.finished = "safe";
     return;
   }
 

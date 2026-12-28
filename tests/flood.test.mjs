@@ -1,3 +1,4 @@
+import { example } from "../src/scenarios/flood/example.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { idle } from "../src/game/engine.ts";
@@ -22,8 +23,7 @@ function play(mode = "practice", hz = 60) {
   const cues = [];
   function hold(seconds, keys = {}) {
     const input = { ...idle(), ...keys };
-    for (let i = 0; i < Math.round(seconds * hz); i++)
-      advance(s, input, 1 / hz, (id) => cues.push(id));
+    for (let i = 0; i < Math.round(seconds * hz); i++) advance(s, input, 1 / hz, (id) => cues.push(id));
     return read(s, "en");
   }
   return { s, hold, cues };
@@ -179,4 +179,38 @@ test("walking back down the stairs never jumps from a landing into the water", (
   hold(7, { forward: -1 });
   assert.ok(s.z > stairs.gate && elevation(s.z) === 0);
   assert.equal(s.finished, undefined);
+});
+
+test("Show me completes the safe flood route at different frame rates using regular inputs", () => {
+  for (const hz of [60, 90, 120, 144, 165]) {
+    const run = start("practice");
+    const cues = [];
+    let at = 0;
+    for (let frame = 0; at < 36 && !read(run, "en").result; frame++) {
+      const dt = Math.min(1 / 60, (frame % 7 === 0 ? 0.56 : 1) / hz);
+      advance(run, example(at, dt), dt, (cue) => cues.push(cue));
+      at += dt;
+    }
+    const state = read(run, "en");
+    assert.ok(state.result?.passed, hz + " Hz, stopped at " + state.stage);
+    assert.ok(!cues.includes("warning"), "the demo cannot use an unsafe shortcut");
+  }
+});
+
+test("a volunteer’s localized reply can finish without an indefinite wait for a speech event", () => {
+  const { s, hold } = play();
+  hold(2, right);
+  hold(2, forward);
+  hold(0.6, use);
+  hold(7.45, forward);
+  hold(0.1, use);
+  const spoken = () => advance(s, idle(), 1 / 60, () => {}, true);
+  for (let n = 0; n < 240; n++) spoken();
+  const answer = read(s, "bn");
+  assert.equal(answer.stage, "reply");
+  assert.equal(answer.message, copy.bn.reply);
+  assert.equal(answer.speaker, copy.bn.volunteer);
+  assert.equal(answer.speech, "message");
+  for (let n = 0; n < 180; n++) spoken();
+  assert.ok(read(s, "bn").result.passed);
 });

@@ -8,6 +8,7 @@ const ray = new Ray(new Vector3(), new Vector3(0, 0, 1));
 const barrier = (x, z) => new Box3(new Vector3(x, -1, z), new Vector3(x + 0.2, 1, z + 0.007));
 
 test("a camera can never extend through a thin obstacle or out of an enclosed origin", () => {
+  assert.equal(cameraClearance(ray, barrier(-0.1, 0.1), 0, point), 0);
   assert.equal(cameraClearance(ray, barrier(-0.1, -0.002), 2, point), 0);
   assert.equal(cameraClearance(ray, barrier(-0.1, 0.722), 2, point), 0.722);
   assert.equal(cameraClearance(ray, barrier(-0.1, 2.4), 2, point), 2);

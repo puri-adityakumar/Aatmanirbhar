@@ -5,15 +5,24 @@ import type { Box3, Ray, Vector3 } from "three";
 // a post. Start retracting as the line of sight approaches an edge.
 export function cameraClearance(ray: Ray, box: Box3, reach: number, point: Vector3) {
   const nearest = box.distanceToPoint(ray.origin);
-  if (nearest === 0) return 0;
+  if (reach <= 0 || nearest === 0) return 0;
   if (nearest > reach) return reach;
+  // The actual intersection is a hard stop even on a fast turn.
+  if (ray.intersectBox(box, point)) reach = Math.min(reach, point.distanceTo(ray.origin));
+
   // Gap divided by range estimates angular clearance. The 3.2 m/radian
-  // slope keeps an ordinary turn smooth at either end of the arm.
-  for (let at = 0.05; at < reach; at += 0.05) {
-    const gap = box.distanceToPoint(ray.at(at, point));
-    reach = Math.min(reach, at + (3.2 * gap) / at);
+  // slope limits the retraction speed during an ordinary turn.
+  const limit = (at: number) => at + (3.2 * box.distanceToPoint(ray.at(at, point))) / at;
+  // The limit has one minimum along the ray. Narrow in on it instead of
+  // sampling at a fixed spacing that might skip a nearby thin corner.
+  let lo = 0,
+    hi = reach;
+  while (hi - lo > 0.0001) {
+    const third = (hi - lo) / 3;
+    const a = lo + third,
+      b = hi - third;
+    if (limit(a) < limit(b)) hi = b;
+    else lo = a;
   }
-  // A very thin object can fall between samples. Always apply the exact
-  // collision limit as well, even on a fast turn or the first frame.
-  return ray.intersectBox(box, point) ? Math.min(reach, point.distanceTo(ray.origin)) : reach;
+  return Math.min(reach, limit((lo + hi) / 2));
 }

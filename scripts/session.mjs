@@ -37,7 +37,7 @@ function clock() {
   };
 }
 
-export async function playTest(test, { locale = "en-IN", portrait = false, lang } = {}) {
+export async function playTest(test, { locale = "en-IN", portrait = false, lang, scenario } = {}) {
   const browser = await launchBrowser();
   const failures = [],
     files = new Set();
@@ -77,6 +77,7 @@ export async function playTest(test, { locale = "en-IN", portrait = false, lang 
     await page.addInitScript(clock);
     const url = offline ? new URL("../dist/Aatmanirbhar.html", import.meta.url) : new URL(site);
     if (lang) url.searchParams.set("lang", lang);
+    if (scenario) url.searchParams.set("scenario", scenario);
     await page.goto(url.href);
     await page.waitForSelector("#start:enabled");
     const step = (ms = 1) => page.evaluate((ms) => window.advanceFrames(ms), ms);

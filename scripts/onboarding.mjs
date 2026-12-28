@@ -60,8 +60,12 @@ await playTest(
     await open();
     await step(4600);
     await showing("look");
-    if (touch) await touchHold("#world", 100, 68, 0);
-    else await hold("ArrowRight", 160);
+    if (touch) {
+      await touchHold("#world", 100, 68, 0);
+      // The simulated clock doesn't advance Chromium's gesture recognizer.
+      // Separate the next tap from the swipe on fast devices.
+      await page.waitForTimeout(260);
+    } else await hold("ArrowRight", 160);
     await showing("duck");
 
     // Show me may interrupt the lesson. Returning keeps the player's step,
@@ -99,6 +103,7 @@ await playTest(
       await pauseKey();
       await page.keyboard.up("e");
     }
+    assert.ok(await visible(".pause [data-do=resume]"), "Releasing the hold dismissed Pause");
     const progress = () =>
       page
         .locator("#btn-use")
@@ -153,5 +158,5 @@ await playTest(
       "settings, demo, wrong direction, grip recovery, clock isolation and replay",
     );
   },
-  { locale: first + "-IN", portrait: true },
+  { locale: first + "-IN", portrait: true, scenario: "unknown" },
 );

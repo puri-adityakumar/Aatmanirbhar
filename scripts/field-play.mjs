@@ -6,8 +6,14 @@ export function playField(id, unsafe, route) {
   return playTest(
     async (ctx) => {
       const { page, click, act, step, visible, prefs } = ctx;
-      await act("scenarios");
-      await click('.chapter[data-value="' + id + '"]');
+      if (touch) {
+        assert.equal(await page.locator(".chapter[aria-pressed=true]").getAttribute("data-value"), id);
+        assert.ok(await visible("[data-do=example]"));
+        assert.deepEqual(await prefs(), {}, "Opening a drill link changed saved progress");
+      } else {
+        await act("scenarios");
+        await click('.chapter[data-value="' + id + '"]');
+      }
       await step(100);
       await act("help");
       if (touch) await click("[data-do=device][data-value=keyboard]");
@@ -59,6 +65,6 @@ export function playField(id, unsafe, route) {
       await ctx.stage("normal");
       console.log("Tested", id, "simulation hazard, settings, safe route, review and return to office");
     },
-    { lang },
+    { lang, scenario: touch ? id : undefined },
   );
 }

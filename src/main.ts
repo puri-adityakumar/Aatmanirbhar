@@ -41,9 +41,16 @@ const page = document.createElement("main");
 const dialog = document.createElement("div");
 app.append(page, dialog);
 const p = loadPreferences();
-const requestedLanguage = new URLSearchParams(location.search).get("lang");
+const query = new URLSearchParams(location.search);
+const requestedLanguage = query.get("lang");
+const requestedScenario = scenarios.find((id) => id === query.get("scenario"));
 if (isLanguage(requestedLanguage)) p.language = requestedLanguage;
-if (!p.introduced) setScenario(p, "quake");
+// A shared drill opens its Play and Show me controls. Merely opening a
+// link shouldn't start a timer, unlock audio or overwrite saved progress.
+if (requestedScenario) {
+  p.introduced = true;
+  setScenario(p, requestedScenario);
+} else if (!p.introduced) setScenario(p, "quake");
 else setScenario(p, current(p));
 const sound = createSound();
 const sample = audioPreview(p);
@@ -561,8 +568,30 @@ function menuKey(code: string) {
   return false;
 }
 
+// A touch that began in the game can end over a newly opened menu. Mobile
+// browsers can send its click to the new surface, even with pointer capture.
+// Match physical clicks to where they began. Keyboard activation has no press.
+function surface(target: Element) {
+  return target.closest("button[data-do]") ?? target;
+}
+let pressed: Element | null = null;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (e.isPrimary) pressed = e.target instanceof Element ? surface(e.target) : null;
+  },
+  true,
+);
+document.addEventListener(
+  "pointercancel",
+  (e) => {
+    if (e.isPrimary) pressed = null;
+  },
+  true,
+);
 app.addEventListener("click", (e) => {
   const source = e.target as Element;
+  if (e.detail && pressed !== surface(source)) return;
   if (source.classList.contains("scrim")) {
     back();
     return;

@@ -22,7 +22,10 @@ The [office game](https://puri-adityakumar.github.io/Aatmanirbhar/) includes thr
 | A tight chest | Arun is awake and speaking. Get help, stay with him as he rests and watch his breathing. |
 | Arun collapses | Check response and breathing, coordinate with Mira, place your hands and follow the defibrillator (AED) through handover. |
 
-The [five-scenario preview](https://puri-adityakumar.github.io/Aatmanirbhar/preview/) adds **Apartment fire** and **Monsoon street flood**. Evacuate a flat through the stairwell or find the dry route from a market to a school shelter. The two additions are under separate review.
+The [five-scenario preview](https://puri-adityakumar.github.io/Aatmanirbhar/preview/) adds two drills under separate review.
+
+- [Apartment fire](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=fire) · Evacuate a flat through the stairwell and meet your neighbours outside.
+- [Monsoon street flood](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=flood) · Find the dry route from a market to a school shelter.
 
 **Practice** offers coaching, visual cues and a beat for CPR. **Simulation** leaves decisions to you. Coworkers and the AED still speak. Each run ends with feedback and a timeline.
 

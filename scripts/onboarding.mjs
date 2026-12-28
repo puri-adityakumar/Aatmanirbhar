@@ -11,8 +11,15 @@ await playTest(
       assert.equal(await page.locator("#hud").getAttribute("data-step"), id);
       assert.equal(await visible(".review"), false);
     };
-    const open = async () => {
+    const open = async (checkBack = false) => {
       await act("start");
+      if (checkBack && (await visible(".rotation"))) {
+        await click('.rotation [data-do="home"]');
+        await step();
+        assert.ok(await visible(".welcome"));
+        assert.equal((await prefs()).introduced, false, "Backing out skipped the first lesson");
+        await act("start");
+      }
       if (touch && (await visible(".rotation"))) {
         await act("sideways");
         await page.waitForSelector(".rotation", { state: "hidden" });
@@ -57,7 +64,7 @@ await playTest(
       timeout: 15000,
     });
     await act("back");
-    await open();
+    await open(touch);
     await step(4600);
     await showing("look");
     if (touch) {

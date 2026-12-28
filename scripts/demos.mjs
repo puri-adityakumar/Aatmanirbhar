@@ -16,8 +16,11 @@ await playTest(
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.value));
     assert.ok(scenarios.length >= 3);
     if (only) for (const name of only) assert.ok(scenarios.includes(name), "Missing " + name);
-    for (const id of only ?? scenarios) {
+    const selection = only ?? scenarios;
+    for (const id of selection) {
+      const trySelected = id === selection.at(-1);
       await click('.chapter[data-value="' + id + '"]');
+      if (trySelected) await click("[data-do=mode][data-value=simulation]");
       await step(90);
       const name = await page.locator("h1").textContent();
       const before = await prefs();
@@ -51,7 +54,16 @@ await playTest(
       assert.equal(await visible(".demo-finish"), true, id + " demonstration must finish");
       assert.equal(await page.locator(".demo-finish h2").textContent(), name);
       assert.equal(await visible(".review"), false);
-      await act("begin");
+      if (trySelected) {
+        await act("try-example");
+        await step();
+        await step(80);
+        assert.equal(await visible(".playback"), false);
+        assert.equal((await prefs()).mode, "simulation", "Try it overwrote the selected mode");
+        assert.equal(await page.locator("#hud").getAttribute("data-stage"), stage);
+        await act("pause");
+        await act("home");
+      } else await act("begin");
       await step();
       assert.deepEqual(await prefs(), before, id + " demo changed progress or preferences");
       assert.equal(await page.locator(".chapter[aria-pressed=true]").getAttribute("data-value"), id);

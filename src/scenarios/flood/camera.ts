@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cameraClearance } from "../../field/camera.ts";
 import { elevation, gateScale, stairs, terrace, type Flood } from "./drill.ts";
 
 export function cameraRig(camera: T.PerspectiveCamera) {
@@ -46,21 +47,8 @@ export function cameraRig(camera: T.PerspectiveCamera) {
       let distance = ray.direction.length();
       ray.direction.normalize();
       grille.min.x = 5.55 - 3.72 * gateScale(s.gate) - 0.085;
-      for (const box of obstacles) {
-        if (box.distanceToPoint(ray.origin) > distance) continue;
-        // A single ray can miss a post by a millimetre and then lose the
-        // whole camera arm in one frame. Ease inward as the sight line nears
-        // an edge. Gap divided by range estimates the angular clearance.
-        for (let at = 0.05; at < distance; at += 0.05) {
-          const gap = box.distanceToPoint(ray.at(at, hit));
-          distance = Math.min(distance, at + (3.2 * gap) / at);
-        }
-        // Keep the exact intersection as a hard stop, even on a fast turn.
-        if (box.containsPoint(ray.origin)) distance = 0;
-        else if (ray.intersectBox(box, hit)) distance = Math.min(distance, hit.distanceTo(ray.origin));
-      }
-      const clear = distance * T.MathUtils.smoothstep(distance, 0, 0.49);
-      extension = extension === undefined ? clear : Math.min(clear, extension + 3.8 * dt);
+      for (const box of obstacles) distance = cameraClearance(ray, box, distance, hit);
+      extension = extension === undefined ? distance : Math.min(distance, extension + 3.8 * dt);
       blend = T.MathUtils.smoothstep(extension, 0.12, 1.14);
       ray.at(extension, camera.position);
       camera.position.y = Math.max(camera.position.y, elevation(camera.position.z) + 0.25);

@@ -12,6 +12,8 @@ export const drop = 3;
 export const start = { x: 0, z: 5.45 };
 export const flatWidth = 3.6;
 export const aperture = 0.8;
+export const openFlatDoor: Bounds = [-aperture - 0.05, -aperture + 0.05, -2 * aperture, 0];
+export const doorCloseTime = 0.56;
 export const stairWidth = 1.3;
 export const radius = 0.26;
 

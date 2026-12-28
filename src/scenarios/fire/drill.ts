@@ -6,6 +6,8 @@ import { text } from "./words.ts";
 import {
   type Bounds,
   aperture,
+  openFlatDoor,
+  doorCloseTime,
   walls,
   flatGate,
   stairGate,
@@ -145,6 +147,17 @@ function move(s: Drill, input: Input, dt: number, cue: (id: Cue) => void) {
     s[axis] += delta;
     for (const b of walls) slide(s, b, axis, delta);
     for (const b of doors) slide(s, b, axis, delta);
+    if (s.flatOpened >= 0 && s.flatClosing < 0) {
+      slide(s, openFlatDoor, axis, delta);
+    } else if (
+      s.flatClosing >= 0 &&
+      s.elapsed - s.flatClosing < doorCloseTime &&
+      Math.hypot(s.x + aperture, s.z) < 2 * aperture + radius + 0.05
+    ) {
+      // The door has just started swinging closed. Keep the resident
+      // outside the arc if they immediately reverse direction.
+      s[axis] = axis === "x" ? oldX : oldZ;
+    }
   }
   sweep("x", dx);
   sweep("z", dz);

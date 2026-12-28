@@ -325,3 +325,43 @@ test("third-person turns stay smooth beside furniture, the open door and the ass
     }
   }
 });
+
+test("an early right turn keeps the open apartment door behind both cameras", () => {
+  for (const hz of [30, 60, 120]) {
+    const game = play("practice", hz);
+    toDoor(game);
+    game.press(e);
+    game.press({}, 0.65);
+    game.press(w, 1.6);
+    const s = game.state;
+    assert.equal(read(s, "en").stage, "hall");
+    assert.equal(s.flatClosing, -1);
+    const first = cameraRig(),
+      third = cameraRig();
+    for (let n = 0; n < 2 * hz; n++) {
+      game.press(n < 0.7 * hz ? { turn: 1 } : {});
+      for (const rig of [first, third]) {
+        rig.pose(s, rig === third, false, 1 / hz);
+        // The open panel extends from the left hinge to z = -1.6.
+        // Both eyes and the camera arm must stay on the player's side.
+        const point = rig.camera.position;
+        if (point.z >= -2 * aperture && point.z <= 0)
+          assert.ok(point.x > -aperture + 0.1, "open door blocked the camera at x = " + point.x);
+      }
+    }
+  }
+});
+
+test("the player cannot step sideways through the open apartment door", () => {
+  const game = play();
+  toDoor(game);
+  game.press(e);
+  game.press({}, 0.65);
+  game.press(w, 1.6);
+  game.press({ side: -1 }, 1);
+  assert.ok(game.state.x > -aperture + 0.26);
+  game.press(w, 1.2);
+  assert.ok(game.state.flatClosing >= 0);
+  game.press(d, 0.8);
+  assert.ok(game.state.x > 0);
+});

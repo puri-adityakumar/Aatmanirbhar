@@ -8,6 +8,8 @@ import { corridor, courtyard, stairwell } from "./escape.ts";
 import { group } from "./materials.ts";
 import {
   type Bounds,
+  aperture,
+  doorCloseTime,
   drop,
   firstStep,
   flatGate,
@@ -18,6 +20,7 @@ import {
   returnGate,
   stairDoor,
   stairGate,
+  stairWidth,
   walls,
 } from "./plan.ts";
 
@@ -29,12 +32,22 @@ function solid([left, right, front, back, top]: Bounds) {
   ).expandByScalar(0.14);
 }
 
+function frontAngle(s: Drill) {
+  return (swing(s.elapsed, s.flatOpened, s.flatClosing, 0.27) * Math.PI) / 2;
+}
+function stairAngle(s: Drill) {
+  return (swing(s.elapsed, s.stairsOpened, s.stairClosing) * Math.PI) / 2;
+}
+
 export function cameraRig() {
   const camera = new T.PerspectiveCamera(68, 1, 0.018, 66);
   const bounds = walls.map(solid);
   const ray = new T.Ray(),
     hit = new T.Vector3();
   const blockers = new Map<Bounds, T.Box3>();
+  const leaf = new T.Box3(new T.Vector3(-0.1, -0.1, -0.2), new T.Vector3(0, 2.48, 0.2));
+  const local = new T.Ray();
+  const rotation = new T.Matrix4();
   let eye = 1.56;
   let back: number | undefined;
   function pose(s: Drill, third: boolean, reduced: boolean, dt: number) {
@@ -75,6 +88,23 @@ export function cameraRig() {
         available = cameraClearance(ray, box, available, hit);
       }
       for (const box of bounds) shorten(box);
+      // Transform the camera ray into each moving door's coordinates.
+      // A fully open leaf can still be between the shoulder and the eye.
+      function door(x: number, z: number, angle: number, width: number) {
+        leaf.max.x = width + 0.1;
+        rotation.makeRotationY(-angle);
+        local.copy(ray);
+        local.origin.x -= x;
+        local.origin.z -= z;
+        local.applyMatrix4(rotation);
+        available = cameraClearance(local, leaf, available, hit);
+      }
+      if (s.flatOpened >= 0 && s.x < 3) door(-aperture, 0, frontAngle(s), 2 * aperture);
+      if (s.stairsOpened >= 0 && s.x < stairDoor + 4) {
+        const angle = Math.PI / 2 - stairAngle(s);
+        door(stairDoor, hall - stairWidth, -angle, stairWidth);
+        door(stairDoor, hall + stairWidth, angle, stairWidth);
+      }
       // Start retracting as we approach each door, before its one-way
       // collision plane comes back. The courtyard has no solid door.
       if (crossing > 0) available = Math.min(available, 1.01 + 1.34 * (1 - crossing));
@@ -120,7 +150,7 @@ export function swing(now: number, opened: number, passed: number, delay = 0) {
   if (opened < 0) return 0;
   return passed < 0
     ? T.MathUtils.smoothstep(now - opened, delay, 0.62)
-    : 1 - T.MathUtils.smoothstep(now - passed, 0, 0.56);
+    : 1 - T.MathUtils.smoothstep(now - passed, 0, doorCloseTime);
 }
 
 function release(scene: T.Scene) {
@@ -228,10 +258,9 @@ export function view(renderer: T.WebGLRenderer, state: Drill): Pick<FieldSession
           });
         }
       }
-      door.rotation.y = (swing(s.elapsed, s.flatOpened, s.flatClosing, 0.27) * Math.PI) / 2;
+      door.rotation.y = frontAngle(s);
       leaves.forEach((leaf, i) => {
-        leaf.rotation.y =
-          ((i ? -1 : 1) * swing(s.elapsed, s.stairsOpened, s.stairClosing) * Math.PI) / 2;
+        leaf.rotation.y = (i ? -1 : 1) * stairAngle(s);
       });
       animate(visualTime);
       // The stairwell takes over the lobby's fill light beyond the closed doors.

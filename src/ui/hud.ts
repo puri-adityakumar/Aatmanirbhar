@@ -1,6 +1,7 @@
 import { icon, type Icon } from "./icons.ts";
 import { badge } from "./panels.ts";
 import { text } from "../copy.ts";
+import { guideText } from "../i18n/guide.ts";
 import {
   task,
   canSignal,
@@ -12,6 +13,7 @@ import {
   motionControls,
   watching,
   shelterBearing,
+  patientBearing,
   type Run,
 } from "../game/engine.ts";
 import type { Preferences } from "../game/preferences.ts";
@@ -113,13 +115,17 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
     const elapsed = r.elapsed - r.callAt;
     // One transient prompt at a time. An ongoing action should speak for itself.
     let prompt = "";
+    const correction = train && !quake ? patientBearing(r) : undefined;
     const keepClear = clear || analysing || shock;
-    if (keepClear) prompt = analysing && caption?.id !== "analyse" ? c.goals.analyse : c.standClear;
+    if ((clear || shock) && r.repeatedUse) prompt = c.standClear + " · " + guideText[p.language].waitThenTap;
+    else if (keepClear) prompt = analysing && caption?.id !== "analyse" ? c.goals.analyse : c.standClear;
     else if (regrip) prompt = c.regrip;
     else if (train && r.grip && r.elapsed - r.gripSince < 2.8 && caption?.id !== "crawl")
       prompt = c.protect;
+    else if (train && r.grip && caption?.id !== "grip") prompt = c.goals.holding;
     else if (aiming && (!train || age < 1.5)) prompt = c.gasping;
     else if (train && aiming) prompt = c.goals.place;
+    else if (correction) prompt = c.look + " · " + c.actor.arun;
     else if (train && g === "approach" && age > 1.65 && age % 7 < 5) prompt = c.goals.approach;
     else if (train && g === "monitor" && !watching(r) && age > 1.6) prompt = c.goals.monitor;
     else if (train && g === "crawl" && age > 2.5 && age % 7 < 5 && !subtitles)
@@ -177,8 +183,10 @@ export function createHUD(parent: HTMLElement, p: Preferences) {
       point.inFront && point.x > 0.035 && point.x < 0.965 && point.y > 0.08 && point.y < 0.89;
     show(el.marker, showMark && inBounds);
     const bearing = shelterBearing(r);
-    show(el.bearing, bearing !== undefined && !inBounds);
-    if (bearing !== undefined && !inBounds) {
+    show(el.bearing, !!correction || (bearing !== undefined && !inBounds));
+    if (correction) {
+      if (el.bearing.dataset.dir !== correction) el.bearing.dataset.dir = correction;
+    } else if (bearing !== undefined && !inBounds) {
       const vertical = point.inFront && point.x >= 0.035 && point.x <= 0.965;
       const dir = vertical ? (point.y < 0.08 ? "up" : "down") : bearing < 0 ? "left" : "right";
       if (el.bearing.dataset.dir !== dir) el.bearing.dataset.dir = dir;

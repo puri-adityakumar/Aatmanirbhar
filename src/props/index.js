@@ -64,6 +64,14 @@ function target(side, pose, aspect, phase, power, t, still) {
     y.set(-0.24 - s * 0.048, 1, 0.16 - 0.028 * power);
     z.set(0, -0.16, 1);
     elbow.set(s * 0.205, -0.263, -0.19);
+  } else if (pose === "testDoor" && r) {
+    // The back of the fingers faces the door. The palm faces the player.
+    p.set(0.088 * width, -0.058, -0.396);
+    y.set(-0.55, 0.82, -0.05);
+    z.set(-0.025, 0.025, -1);
+    elbow.set(0.296, -0.344, -0.018);
+    curl = 0.055;
+    spread = 0.47;
   } else if ((pose === "reach" || pose === "check") && r) {
     const tap = pose === "check" && !still ? Math.pow(Math.max(0, Math.sin(t * 6.8)), 2) : 0;
     p.set(0.09 * width, -0.097, -0.405 - 0.031 * tap);

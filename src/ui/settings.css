@@ -1,0 +1,287 @@
+/* Keep the dialog itself scrollable so a preference change can restore its position. */
+.scrim.settings {
+  --edge: clamp(10px, 2.5cqw, 20px);
+  --inset: clamp(6px, 2cqh, 18px);
+  padding: max(var(--inset), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right))
+    max(var(--inset), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+.sideways .scrim.settings {
+  padding: max(var(--inset), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom))
+    max(var(--inset), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-top));
+}
+.settings .panel {
+  --row: 76px;
+  --space: 12px;
+  container: preferences / inline-size;
+  width: min(100%, 656px);
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+  scrollbar-width: thin;
+  padding: clamp(8px, 3.5cqh, 28px) clamp(14px, 4cqw, 32px);
+  border-radius: 18px;
+  background: linear-gradient(150deg, #163a3afc, #092424fa);
+  overflow-wrap: anywhere;
+}
+.settings .panel-top {
+  gap: 8px;
+  margin-bottom: var(--space);
+}
+.settings .panel-top .tool {
+  width: 44px;
+  height: 44px;
+}
+.settings .tabs {
+  display: flex;
+  gap: var(--space);
+  margin-bottom: 4px;
+}
+.settings .tabs button {
+  flex: 1;
+  min-height: 48px;
+  border-bottom: 2px solid var(--line);
+  gap: 8px;
+  color: #c4d7d5;
+  font-size: 15px;
+  font-weight: 720;
+}
+.settings .tabs button[aria-pressed="true"] {
+  border-color: var(--orange);
+  color: #fffdf7;
+}
+.settings .tabs button[aria-pressed="true"] svg {
+  color: var(--apricot);
+}
+.settings .option-list {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(3 * var(--row) + var(--space) + 50px);
+}
+.settings .setting,
+.settings .sound-pair {
+  flex: 1 0 auto;
+  min-height: var(--row);
+}
+.settings .setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 660;
+}
+.settings .setting + .setting,
+.settings .sound-pair {
+  border-top: 1px solid #ddfef31f;
+}
+.settings .setting .switch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 62%;
+  padding: 3px;
+  border-radius: 12px;
+}
+.settings .setting .switch button {
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  min-height: 44px;
+}
+.settings .setting .language {
+  flex: none;
+  height: 46px;
+  font-size: 14px;
+}
+.settings .language svg:first-child {
+  display: block;
+}
+.settings .language select {
+  padding-inline: 40px 32px;
+}
+.settings .sound-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6%;
+}
+.settings .sound-pair .setting {
+  border: 0;
+  min-height: 44px;
+}
+.settings .slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 0 8px;
+  padding-top: var(--space);
+}
+.settings .slider output {
+  grid-area: 1 / 2;
+  font:
+    650 16px Space,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+  width: auto;
+}
+.settings .slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.settings label.setting {
+  cursor: pointer;
+}
+.settings .toggle {
+  flex: none;
+  appearance: none;
+  position: relative;
+  margin: 0;
+  width: 48px;
+  height: 44px;
+  border: solid transparent;
+  border-width: 8px 0;
+  border-radius: 14px / 22px;
+  background: #587172 padding-box;
+}
+.settings .toggle::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fffdf7;
+}
+.settings .toggle:checked {
+  background: var(--mint) padding-box;
+}
+.settings .toggle:checked::before {
+  transform: translateX(20px);
+  background: var(--ink);
+}
+.settings .option-list .item {
+  margin-top: var(--space);
+  min-height: 50px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  text-align: center;
+}
+.settings .item svg {
+  color: var(--mint);
+}
+.settings :focus-visible {
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .settings .tabs button:hover {
+    background: #efffff0b;
+    color: white;
+  }
+}
+
+@container screen (height < 520px) {
+  .settings .panel {
+    --row: clamp(44px, 15cqh, 68px);
+    --space: clamp(4px, 1.6cqh, 8px);
+    padding-block: 8px;
+  }
+  .settings .panel-top,
+  .settings .tabs {
+    margin-bottom: 0;
+  }
+  .settings .panel-top h2 {
+    font-size: 26px;
+  }
+  .settings .tabs button,
+  .settings .option-list .item {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  .settings .setting {
+    font-size: 14px;
+  }
+  .settings .setting .switch {
+    padding: 2px;
+  }
+}
+/* On short phones the title, categories and close button share one row. */
+@container screen (height < 380px) and (width >= 495px) {
+  .settings .panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 7px 12px;
+    --row: 54px;
+  }
+  .settings .panel-top {
+    display: contents;
+  }
+  .settings .panel-top h2 {
+    align-self: center;
+    font-size: clamp(18px, 3.5cqw, 22px);
+  }
+  .settings .panel-top .tool {
+    grid-area: 1 / 3;
+  }
+  .settings .tabs button {
+    flex: 1 1 auto;
+    font-size: 13px;
+  }
+  .settings .tabs button svg {
+    display: none;
+  }
+  .settings .option-list {
+    grid-column: 1 / -1;
+  }
+}
+@container preferences (width < 425px) {
+  .settings .tabs {
+    gap: 5px;
+  }
+  .settings .tabs button {
+    flex: 1 1 auto;
+    flex-direction: column;
+    font-size: 13px;
+    gap: 3px;
+    padding-block: 5px;
+  }
+  .settings .tabs button svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+  .settings .setting {
+    font-size: 14px;
+    min-height: 58px;
+  }
+  .settings .choices {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    padding-block: 10px;
+  }
+  .settings .setting .switch {
+    width: 100%;
+  }
+  .settings .setting .switch button {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+  .settings .sound-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings .sound-pair .setting {
+    min-height: 52px;
+  }
+}

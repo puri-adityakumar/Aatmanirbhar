@@ -148,6 +148,9 @@
   --turn: -90deg;
   top: 29%;
 }
+.field #bearing[data-dir="up"] {
+  top: max(29%, calc(var(--top) + 103px));
+}
 #bearing[data-dir="down"] {
   --turn: 90deg;
   top: 64%;

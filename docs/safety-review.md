@@ -27,6 +27,6 @@ This is a **witnessed sudden adult collapse** in a safe office, with a helper an
 
 ## Interpreting the review
 
-The timeline records actions during active play. Time to first push starts with the witnessed collapse. Restart time starts with shock delivery or a no-shock instruction. The rhythm measure compares intervals between taps and separates AED-directed pauses from player interruptions. The game's pass criteria and accelerated arrival times are for play only.
+The timeline records actions during active play. Time to first push starts with the witnessed collapse. Restart time starts with shock delivery or a no-shock instruction. The rhythm measure compares intervals between taps and separates AED-directed pauses from player interruptions. To finish the shortened Practice exercise, place the hands on the model and make at least three taps in each compression phase. That count detects skipped gameplay. It has no clinical meaning. The game's pass criteria and accelerated arrival times are for play only.
 
 The game checks a selected point on the model and timing on a screen. It cannot assess real hand placement, compression depth, recoil or clinical competence. Practise with a trained instructor and a manikin. The optional [clips](media-credits.md) show exercises and a simplified illustration. They do not demonstrate every step of a response.

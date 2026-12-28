@@ -6,6 +6,7 @@ import type { Preferences } from "./game/preferences.ts";
 type Context = {
   run: () => Run;
   active: () => boolean;
+  canRegrip: () => boolean;
   settings: Preferences;
   place: (x: number, y: number) => Input["placement"];
   view: () => void;
@@ -45,11 +46,11 @@ export function controls(canvas: HTMLCanvasElement, ctx: Context) {
     dy = 0,
     stickX = 0,
     stickY = 0;
+  let mouseLook = false;
   let regrip = false,
     unlocking = false;
   let placing: Input["placement"];
   let joystick: { id: number; x: number; y: number; radius: number; el: HTMLElement } | undefined;
-  let potentialClick: { x: number; y: number; id: number } | undefined;
   const locked = () => document.pointerLockElement === canvas;
   const play = () => ctx.active() && motionControls(ctx.run());
   const alt = (e: KeyboardEvent) => e.metaKey || e.ctrlKey || e.altKey;
@@ -74,17 +75,16 @@ export function controls(canvas: HTMLCanvasElement, ctx: Context) {
     dx = dy = 0;
     placing = undefined;
     regrip = false;
-    potentialClick = undefined;
     unlockPointer();
   }
   function wakeGrip() {
     // A system pause can cancel a key or pointer. Give the player a chance
     // to take over the same hold without recording an unsafe release.
-    regrip = ctx.run().grip;
+    regrip = ctx.run().grip && ctx.canRegrip();
   }
   function pulse(t: Trigger) {
     if (t === "use") regrip = false;
-    if (t === "press" && ctx.run().story === "quake") t = "crouch";
+    if (t === "press" && ctx.run().story === "quake" && (!ctx.settings.field || ctx.run().rehearsing)) t = "crouch";
     queued.add(t);
   }
   window.addEventListener("keydown", (e) => {
@@ -138,6 +138,7 @@ export function controls(canvas: HTMLCanvasElement, ctx: Context) {
     unlocking = false;
   });
   canvas.addEventListener("pointerdown", (e) => {
+    mouseLook = e.pointerType === "mouse";
     if (!ctx.active() || e.button !== 0) return;
     const r = ctx.run();
     if (["place", "clear", "analyse", "shock"].includes(r.stage)) {
@@ -150,23 +151,16 @@ export function controls(canvas: HTMLCanvasElement, ctx: Context) {
       // A tap on the floor or near the device is not a chest compression.
       else if (point && Math.abs(point.x) < 0.2 && point.z > -0.18 && point.z < 0.3) pulse("press");
     } else if (compressing(r)) pulse("press");
-    else if (play() && e.pointerType === "mouse" && !locked())
-      potentialClick = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
-  canvas.addEventListener("pointerup", (e) => {
-    if (e.pointerId !== potentialClick?.id) return;
-    const click = potentialClick;
-    potentialClick = undefined;
-    if (
-      play() &&
-      Math.hypot(click.x - e.clientX, click.y - e.clientY) < 4 &&
-      canvas.requestPointerLock
-    ) {
-      try {
-        Promise.resolve(canvas.requestPointerLock()).catch(() => {});
-      } catch {
-        /* Drag always works. */
-      }
+  // A stray click at the start of a drag should never take the cursor away.
+  // Real mouse double-clicks opt into free look, while touch keeps its stick.
+  canvas.addEventListener("dblclick", (e) => {
+    if (!play() || ctx.run().rehearsing || locked() || e.button !== 0 ||
+        !mouseLook || !canvas.requestPointerLock) return;
+    try {
+      Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+    } catch {
+      /* Drag always works. */
     }
   });
   function stick(e: PointerEvent) {

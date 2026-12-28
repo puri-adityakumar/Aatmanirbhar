@@ -1,4 +1,6 @@
 const drawing = {
+  fire: '<path d="M12 22c-5 0-8-3-8-8 0-2 .8-4 2.1-5.7.1 2 1.2 3.1 2.6 3.7C8.1 7.8 12 6.8 11 2c5 2.5 9 7.2 9 12 0 5-3.4 8-8 8Z"/><path d="M9 21c-1.5-3 2-5 3-8 1 3 4.5 5 3 8"/>',
+  flood: '<path d="m3 10 9-7 9 7M6 8v5m12-5v5M2 15q2.5-3 5 0t5 0 5 0 5 0M2 20q2.5-3 5 0t5 0 5 0 5 0"/>',
   film: '<rect x="2" y="4" width="20" height="16" rx="3"/><path fill="currentColor" d="M10 9v6l5-3z"/>',
   fullscreen: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
   windowed: '<path d="M9 3v6H3M21 9h-6V3M3 15h6v6M15 21v-6h6"/>',

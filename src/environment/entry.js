@@ -1,6 +1,7 @@
 import * as T from "three";
 import { createAED } from "../props/devices.js";
 import { fittings, print, seeded } from "./build.js";
+import { label } from "./signage.js";
 
 // A local screen print of Vidhana Soudha, drawn once at startup.
 function bengaluru(c, w, h) {
@@ -95,25 +96,29 @@ function bengaluru(c, w, h) {
       dot(layer, x, y + Math.sin(x * 0.056) * 9, rng() * 31 + 8);
     }
   }
-  rect(deep, 0, 507, 960, 113);
-  c.fillStyle = ivory;
-  c.font = "bold 55px serif";
-  c.textAlign = "center";
-  c.fillText("B E N G A L U R U", 480, 576);
   for (let i = 0; i < 18500; i++)
     rect(i % 2 ? "#fff8d025" : "#56280a1a", rng() * 960, rng() * 620, 1.5, 1.5);
+  return (c, words) => {
+    rect(deep, 0, 507, 960, 113);
+    c.fillStyle = ivory;
+    const latin = c.canvas.lang === "en";
+    if (latin) c.letterSpacing = "12px";
+    label(c, words.city, 40, 522, 880, 78, latin ? 55 : 78, true, "serif");
+  };
 }
 
 function exit(c, w, h) {
   c.fillStyle = "#007a4d";
   c.fillRect(0, 0, w, h);
-  c.fillStyle = "white";
-  c.font = "bold 136px sans-serif";
-  c.textAlign = "center";
-  c.fillText("EXIT", w * 0.5, 143);
   c.strokeStyle = "white";
   c.lineWidth = 4;
   c.strokeRect(11, 11, w - 22, h - 22);
+  return (c, words) => {
+    c.fillStyle = "#007a4d";
+    c.fillRect(14, 14, w - 28, h - 28);
+    c.fillStyle = "white";
+    label(c, words.exit, 33, 30, w - 66, h - 60, 136, true);
+  };
 }
 function aed(c, w, h) {
   c.scale(w / 500, h / 500);
@@ -226,7 +231,7 @@ function passage(k, x, z) {
   return hall;
 }
 
-function officeDoor(k, r, hardware, finish) {
+function officeDoor(k, r, hardware, finish, signs) {
   const x = r.door ?? -1.9;
   const hall = passage(k, x, r.front);
   const pivot = k.group(x + 0.519, 0, -2.496);
@@ -247,7 +252,7 @@ function officeDoor(k, r, hardware, finish) {
   box(metal, 0.323, 1.22, 0.022, 0.184, 0.391, 0.03);
   print(leaf, glass, 0.274, 1.17, 0.184, 0.391, 0.043, true, 192);
   box(metal, 0.619, 0.242, 0.048, 0, 1.222, 0.031);
-  print(leaf, exit, 0.585, 0.212, 0, 1.222, 0.058, true, 512);
+  signs.print(leaf, exit, 0.585, 0.212, 0, 1.222, 0.058, true, 512);
   box("#958971", 1.014, 0.192, 0.007, 0, -0.642, 0.029);
   box(metal, 0.076, 0.251, 0.024, -0.412, 0.237, 0.038);
   box(alloy, 0.034, 0.031, 0.051, -0.412, 0.245, 0.068);
@@ -314,10 +319,10 @@ function cabinet(scene, k, hardware, finish) {
   };
 }
 
-export function entry(scene, k, r) {
+export function entry(scene, k, r, signs) {
   const finish = k.std("#ffffff", 0.39, 0.3);
   const hardware = fittings(scene, finish);
-  const moveDoor = officeDoor(k, r, hardware, finish);
+  const moveDoor = officeDoor(k, r, hardware, finish, signs);
   const moveCabinet = cabinet(scene, k, hardware, finish);
   // Wall-mounted pivot behind the top rail of the print.
   hardware.rod(alloy, 0.014, [0.82, 1.47, -2.55], [0.82, 1.47, -2.486]);
@@ -325,7 +330,7 @@ export function entry(scene, k, r) {
   const picture = k.group(0.82, 1.47, -2.512);
   k.box(picture, k.matWood, 1.458, 0.979, 0.046, 0, -0.49, 0, 0.004);
   k.box(picture, k.std("#f7e6c4"), 1.404, 0.928, 0.008, 0, -0.49, 0.024);
-  print(picture, bengaluru, 1.32, 0.852, 0, -0.49, 0.03, false, 960);
+  signs.print(picture, bengaluru, 1.32, 0.852, 0, -0.49, 0.03, false, 960);
   return (t, q, { doorOpen = 0, cabinetOpen = 0, aedTaken = false } = {}) => {
     picture.rotation.z = q * (0.084 * Math.sin(6.2 * t) + 0.022 * Math.sin(10 * t));
     moveDoor(doorOpen);

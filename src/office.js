@@ -6,6 +6,7 @@ import { createHands } from "./props/index.js";
 import { equipment, visitorChair } from "./props/staging.js";
 import { arunAt, miraAt, playerAt, medicAt } from "./game/direction.ts";
 import {
+  beat,
   patient,
   focus,
   quakeAmount,
@@ -89,7 +90,7 @@ function buildRoom(scene, kit) {
 }
 
 const v = (...args) => new T.Vector3(...args);
-export async function createOffice(canvas, loaded = (asset) => {}) {
+export async function createOffice(canvas, loaded = (asset) => {}, invalidate = () => {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -198,13 +199,13 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
       fast = 0;
     }
   }
-  function animate(who, data, t, dt, speaking) {
+  function animate(who, data, t, dt, speaking, menu, reduced) {
     const a = cast[who];
     a.root.visible = !!data;
     if (!data) return;
     a.root.position.set(data.x, -0.75, data.z);
     a.root.rotation.y = data.yaw;
-    a.update({ ...data, time: t, dt, talking: speaking === who });
+    a.update({ ...data, time: t, dt, talking: speaking === who, menu, reduced });
   }
   function draw(r, menu, options, dt, time, speaker) {
     const still = options.reduced;
@@ -242,20 +243,22 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
           pose: "kneel",
           lookPitch: 0.44,
         });
-        Object.assign(arun, { pose: "supine" });
+        const depth = still ? 0 : Math.sin(Math.PI * ((t % beat) / beat)) ** 1.35;
+        Object.assign(arun, { pose: "supine", compression: depth });
         hero = {
           ...person,
           x: patient.x + 0.35,
           z: patient.z,
           yaw: -Math.PI / 2,
           pose: "compress",
+          amount: depth,
         };
       }
     }
-    animate("mira", mira, t, dt, speaker);
-    animate("arun", arun, t, dt, speaker);
-    animate("player", hero, t, dt, speaker);
-    animate("medic", menu ? null : medicAt(r), t, dt, speaker);
+    animate("mira", mira, t, dt, speaker, menu, still);
+    animate("arun", arun, t, dt, speaker, menu, still);
+    animate("player", hero, t, dt, speaker, menu, still);
+    animate("medic", menu ? null : medicAt(r), t, dt, speaker, menu, still);
     kitAED.update(r, mira, still, menu);
     chair.visible = r.story === "pain";
     const power = still ? 0 : quakeAmount(r);
@@ -264,6 +267,8 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
     const entryAge = r.responderAt < 0 ? 0 : r.elapsed - r.responderAt;
     const smooth = T.MathUtils.smoothstep;
     animateRoom(t, power, {
+      language: options.language,
+      invalidate,
       aedTaken: fetchAge >= 4.4,
       cabinetOpen: smooth(fetchAge, 3.36, 4.08) * (1 - smooth(fetchAge, 5.21, 5.9)),
       doorOpen: smooth(entryAge, 0, 0.55),
@@ -335,7 +340,8 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
   function marker(r) {
     if (r.stage === "place") return shot.screen(v(patient.x + r.handX, -0.49, patient.z + r.handZ));
     if (r.stage === "shock") return shot.screen(kitAED.button());
-    if (r.stage === "shake") return shot.screen(v(0.04, r.motor.crouched ? -0.414 : 0.1, 0.15));
+    if (r.stage === "shake" || r.rehearsing)
+      return shot.screen(v(0.04, r.motor.crouched ? -0.414 : 0.1, 0.15));
     if (r.story === "quake") return shot.screen(v(0.5, -0.04, 2.12));
     if (r.story === "pain")
       return shot.screen(v(patient.x, r.restAt < 0 ? 0.48 : 0.13, patient.z + 0.34));
@@ -357,7 +363,25 @@ export async function createOffice(canvas, loaded = (asset) => {}) {
       gl.deleteSync(fence);
     }
   }
-  return { draw, marker, place: shot.place, firstFrame };
+  function prepareField(options, menu, dt) {
+    quality = options.quality;
+    if (!menu && dt > 0 && quality === "auto") balance(dt);
+    resize(options, menu);
+    prevRun = undefined;
+  }
+  // Share the existing skinned arms, phone and lights across locations.
+  // Only a first-person field view requests this extra pass.
+  function drawHands(action, options, dt, time) {
+    if (!action) return;
+    hands.root.position.set(0, 0, 0);
+    hands.update({ ...action, dt, time, aspect: eye.aspect, reduced: options.reduced });
+    if (!hands.root.visible) return;
+    eye.fov = action.fov;
+    eye.updateProjectionMatrix();
+    renderer.clearDepth();
+    renderer.render(overlay, eye);
+  }
+  return { draw, marker, place: shot.place, firstFrame, renderer, prepareField, drawHands };
 }
 
 function yieldToPage() {

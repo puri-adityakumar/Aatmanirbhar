@@ -116,6 +116,7 @@ export function start(story: Story, mode: Mode, shockAdvised = true) {
     mode,
     motor,
     stage: stage as Stage,
+    rehearsing: false,
     elapsed: 0,
     entered: 0,
     reviewAfter: 0,
@@ -182,6 +183,7 @@ export function start(story: Story, mode: Mode, shockAdvised = true) {
     intervals: [] as number[],
     resumeCount: 0,
     ignoredUseAt: -10,
+    repeatedUse: false,
     clearAt: -1,
     contact: false,
     gripPeak: 0,
@@ -231,19 +233,38 @@ function patientPitch(r: Run, distance: number) {
 }
 // Use the player's look direction in either camera mode. Leave room for an
 // off-centre approach and for the automatic tilt to catch up as Arun moves.
-export function nearPatient(r: Run) {
+function patientView(r: Run) {
   const { x, z, yaw, pitch } = r.motor;
   const dx = patient.x - x,
     dz = patient.z - z,
     distance = Math.hypot(dx, dz);
-  return (
-    x < -0.48 &&
-    distance <= reach &&
-    dx * Math.sin(yaw) - dz * Math.cos(yaw) >= 0.57 * distance &&
-    Math.abs(pitch - patientPitch(r, distance)) <= 0.62
-  );
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw);
+  const ahead = dx * sin - dz * cos;
+  const tilt = patientPitch(r, distance);
+  return {
+    distance,
+    ahead,
+    right: dx * cos + dz * sin,
+    tilt,
+    facing: ahead >= 0.57 * distance,
+    aligned: Math.abs(pitch - tilt) <= 0.62,
+  };
+}
+export function nearPatient(r: Run) {
+  const { distance, facing, aligned } = patientView(r);
+  return r.motor.x < -0.48 && distance <= reach && facing && aligned;
 }
 export const watching = nearPatient;
+// Correct yaw before pitch. Distance alone never calls for a turn.
+export function patientBearing(r: Run): "left" | "right" | "up" | "down" | undefined {
+  if (r.mode !== "practice") return;
+  const goal = task(r);
+  if (goal !== "approach" && goal !== "monitor") return;
+  const { facing, right, aligned, tilt } = patientView(r);
+  if (!facing) return right < 0 ? "left" : "right";
+  if (!aligned) return tilt > r.motor.pitch ? "up" : "down";
+}
 export function isUnder(r: Run) {
   return r.motor.crouched && insideDesk(r.motor.x, r.motor.z, -0.125);
 }
@@ -338,6 +359,26 @@ export function obstacles(r: Run): Obstacle[] {
   } else list.push({ x: patient.x, z: patient.z + 0.34, radius: 0.23 });
   return list;
 }
+function followPatient(r: Run, dy: number, dt: number) {
+  // A nudge pauses tracking for this gesture. A larger tilt (about four
+  // degrees) leaves the player in control even after they stop looking.
+  if (Math.abs(r.pitchTravel) >= 24) return;
+  if (r.elapsed - r.lastTilt > 0.22) {
+    r.pitchTravel = 0;
+    r.manualPitch = false;
+  }
+  if (dy !== 0) {
+    r.pitchTravel += dy;
+    r.lastTilt = r.elapsed;
+    if (Math.abs(r.pitchTravel) >= 5) r.manualPitch = true;
+  }
+  if (r.manualPitch) return;
+  const { ahead, distance, tilt } = patientView(r);
+  if (ahead > 0.65 * distance) {
+    const p = r.motor;
+    p.pitch += (Math.max(-1.04, Math.min(0.85, tilt)) - p.pitch) * (1 - Math.exp(-dt * 6));
+  }
+}
 function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
   const p = r.motor;
   if (i.crouch) {
@@ -377,26 +418,7 @@ function locomotion(r: Run, i: Input, dt: number, actors: readonly Obstacle[]) {
     }
     if (r.grip && r.gripLeg && i.use) alignWithDesk(r, dt);
   }
-  // A witnessed change in posture draws the eye. Looking manually always
-  // takes precedence; this never rotates the player or steers movement.
-  // Touch jitter or a mouse nudge shouldn't strand the view above Arun.
-  // Sum the signed movement over a gesture, including frame subdivisions.
-  if (!r.manualPitch && i.dy !== 0) {
-    if (r.elapsed - r.lastTilt > 0.22) r.pitchTravel = 0;
-    r.pitchTravel += i.dy;
-    r.lastTilt = r.elapsed;
-    if (Math.abs(r.pitchTravel) >= 5) r.manualPitch = true;
-  }
-  if (!r.manualPitch && r.story !== "quake") {
-    const dx = patient.x - p.x,
-      dz = patient.z - p.z;
-    const distance = Math.hypot(dx, dz);
-    const ahead = (dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)) / Math.max(0.01, distance);
-    if (ahead > 0.65) {
-      const tilt = patientPitch(r, distance);
-      p.pitch += (Math.max(-1.04, Math.min(0.85, tilt)) - p.pitch) * (1 - Math.exp(-dt * 6));
-    }
-  }
+  if (r.story !== "quake") followPatient(r, i.dy, dt);
   r.steps += Math.hypot(p.x - x, p.z - z);
   if (r.steps - r.lastFootfall > (p.crouched ? 0.4 : 0.69)) {
     r.lastFootfall = r.steps;
@@ -415,7 +437,7 @@ function approachingHazard({ x, z, yaw }: Run["motor"], i: Input, fromX: number)
   const sideEntry = Math.abs(fromX + 1.9) >= 0.61 && right * (fromX + 1.9) < -0.001;
   return ahead > 0.001 || sideEntry ? "door" : "";
 }
-function chooseLeg(r: Run) {
+export function chooseLeg(r: Run) {
   const m = r.motor;
   const sin = Math.sin(m.yaw),
     cos = Math.cos(m.yaw);
@@ -434,7 +456,7 @@ function chooseLeg(r: Run) {
       }
     }
 }
-function alignWithDesk(r: Run, dt: number) {
+export function alignWithDesk(r: Run, dt: number) {
   const leg = r.gripLeg!;
   const m = r.motor;
   const dx = leg.x - leg.fromX,
@@ -455,7 +477,7 @@ function alignWithDesk(r: Run, dt: number) {
     m.pitch = leg.fromPitch + (-0.134 - leg.fromPitch) * a;
   }
 }
-function releaseGrip(r: Run) {
+export function releaseGrip(r: Run) {
   r.grip = false;
   r.gripSince = -1;
   r.gripLeg = undefined;
@@ -599,7 +621,15 @@ function arrive(r: Run) {
 }
 function handover(r: Run) {
   if (r.elapsed - r.responderAt < walkIn) return;
-  if (r.story === "arrest" && r.mode === "simulation" && poorRhythm(r)) log(r, "pace", false);
+  if (r.story === "arrest") {
+    if (r.mode === "simulation" && poorRhythm(r)) log(r, "pace", false);
+    if (!practisedBothPhases(r)) {
+      const cue = timeOf(r, "place") === undefined ? "miss"
+        : r.pressTimes.length === r.resumeCount ? "delay"
+        : !r.resumeCount ? "restartSlow" : "interrupt";
+      if (timeOf(r, cue) === undefined) log(r, cue, false);
+    }
+  }
   log(r, "handover");
   mark(r, "takeover");
   enter(r, "handover");
@@ -640,15 +670,20 @@ function poorRhythm(r: Run) {
   return erratic(r.intervals.slice(0, before - 1)) || erratic(r.intervals.slice(before - 1));
 }
 const lateCheck = 10;
+// A short exercise needs a rhythm sample on both sides of the AED pause.
+// This is a game completion criterion, never a clinical stopping rule.
+function practisedBothPhases(r: Run) {
+  return timeOf(r, "place") !== undefined &&
+    r.pressTimes.length - r.resumeCount >= 3 && r.resumeCount >= 3;
+}
 function passedArrest(r: Run) {
-  if (!r.resumeCount) return false;
+  if (!practisedBothPhases(r)) return false;
   if (r.mode === "practice") return true;
   // Separate the two active periods. Waiting for AED instructions or reading
   // the shock prompt never counts as a pause. A missed call is covered by Mira.
   return (
     r.calledByPlayer &&
     r.checkedAt - r.landedAt <= lateCheck &&
-    r.pressTimes.length > r.resumeCount &&
     r.pressTimes[0] - (timeOf(r, "gasp") ?? 0) <= 5 &&
     r.resumedAt < r.responderAt &&
     !r.interruptions.length &&
@@ -702,11 +737,14 @@ function seatRescuer(r: Run) {
 function arrest(r: Run, i: Input, dt: number) {
   const age = enteredFor(r);
   const pressUse = i.use && !r.wasUse;
-  // Don't carry an ongoing stream of unprompted interaction taps from CPR
-  // or analysis into an AED decision. Valid button actions have no cooldown.
-  const deliberateUse = pressUse && r.elapsed - r.ignoredUseAt > 1.5;
-  if (pressUse && (r.stage === "press" || r.stage === "analyse" || !deliberateUse))
+  // One early tap isn't a stream. Always require a release and a new press
+  // after the AED prompt. Only repeated out-of-turn input needs a quiet gap.
+  if (r.elapsed - r.ignoredUseAt > 1.5) r.repeatedUse = false;
+  if (pressUse && (r.stage === "press" || r.stage === "analyse" || r.repeatedUse)) {
+    r.repeatedUse = r.elapsed - r.ignoredUseAt <= 1.5;
     r.ignoredUseAt = r.elapsed;
+  }
+  const deliberateUse = pressUse && !r.repeatedUse;
   if (r.stage === "witness" && r.elapsed >= 1.65) {
     r.landedAt = r.elapsed;
     enter(r, "down");

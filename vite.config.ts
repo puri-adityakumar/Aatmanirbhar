@@ -12,6 +12,7 @@ export default defineConfig(({ mode }) => ({
         codeSplitting: mode === "standalone" ? false : {
           includeDependenciesRecursively: false,
           groups: [
+            { name: "field-scenes", test: /\/src\/scenarios\// },
             { name: "three-core", test: /\/three\/build\/three\.core\.js$/ },
             { name: "three-webgl", test: /\/three\/build\/three\.module\.js$/ },
           ],

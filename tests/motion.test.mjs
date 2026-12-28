@@ -50,6 +50,25 @@ test("walking accelerates, coasts briefly, stops completely and never drifts", (
   assert.deepEqual(p, resting);
 });
 
+test("starting backwards turns the body consistently without delaying travel or aim", () => {
+  for (const fps of [30, 60, 90, 120, 144]) {
+    const p = createMotor(1.5, 1.1, -0.25);
+    const { x, z, yaw, facing } = p;
+    for (let i = 0; i < fps / 2; i++) {
+      const before = p.facing;
+      advance(p, 1 / fps, { forward: -1 });
+      assert.ok(p.facing < before, "choose the same shoulder for a half turn");
+      assert.ok((before - p.facing) * fps <= 4 * Math.PI + 1e-8);
+    }
+    close(p.facing, facing - Math.PI, 0.01);
+    const distance = 1.85 * (0.5 + Math.expm1(-15 * 0.5) / 15);
+    close(p.x, x - distance * Math.sin(yaw));
+    close(p.z, z + distance * Math.cos(yaw));
+    advance(p, 0, { dx: 20 });
+    close(p.yaw, yaw + 20 * 0.0032);
+  }
+});
+
 test("input direction is capped, analog magnitude and sprint are respected", () => {
   function distance(input, crouched = false) {
     const p = createMotor();
@@ -201,6 +220,30 @@ test("first person looks along the movement heading and resets height and projec
   close(camera.position.y, 0.82);
   update(p, options);
   assert.ok(camera.position.y > 0.82 && camera.position.y < 0.83);
+});
+
+test("hitting the desk settles a step without a vertical snap or aim lag", () => {
+  const p = createMotor();
+  const { camera, update } = cameraSetup();
+  const options = { view: "first" };
+  update(p, options);
+  for (let i = 0; i < 60; i++) {
+    const y = camera.position.y;
+    advance(p, 1 / 60, { forward: 1 });
+    update(p, options);
+    if (!p.speed) {
+      assert.ok(Math.abs(camera.position.y - y) < 0.003);
+      break;
+    }
+  }
+  close(p.z, 0.664);
+  assert.equal(p.speed, 0);
+  advance(p, 1 / 60, { dx: 15, dy: -10 });
+  update(p, options);
+  close(camera.rotation.y, -p.yaw);
+  close(camera.rotation.x, p.pitch);
+  update(p, options, 1);
+  close(camera.position.y, 0.82);
 });
 
 test("shoulder framing keeps the player in view on tall and wide screens", () => {

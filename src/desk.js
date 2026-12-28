@@ -474,19 +474,6 @@ export async function buildDesk(sc, renderer, assets, loaded = (asset) => {}) {
   const slipTex = document.createElement("canvas");
   slipTex.width = 512;
   slipTex.height = 512;
-  const cx = slipTex.getContext("2d");
-  cx.fillStyle = "#b0dacc";
-  cx.fillRect(0, 0, 512, 512);
-  cx.fillStyle = "#284548";
-  cx.font = "bold 35px sans-serif";
-  cx.fillText("TODAY", 47, 80);
-  cx.fillStyle = "#4b7c78";
-  cx.fillRect(45, 102, 420, 3);
-  cx.fillStyle = "#203f48";
-  cx.font = "italic 68px serif";
-  cx.fillText("10.15", 44, 225);
-  cx.font = "italic 54px serif";
-  cx.fillText("Team sync", 46, 315);
   const smap = new T.CanvasTexture(slipTex);
   smap.colorSpace = T.SRGBColorSpace;
   smap.anisotropy = 4;
@@ -542,6 +529,7 @@ export async function buildDesk(sc, renderer, assets, loaded = (asset) => {}) {
     group,
     contact,
     flatMerge,
+    noteMap: smap,
     matWood,
     iron,
     plaster,

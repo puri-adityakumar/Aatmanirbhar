@@ -47,7 +47,7 @@ export const hi: Copy = {
   pause: "रोकें",
   paused: "खेल रुका है",
   resume: "जारी रखें",
-  restart: "फिर शुरू करें",
+  restart: "शुरू से खेलें",
   home: "स्थितियाँ",
   back: "वापस",
   close: "बंद करें",

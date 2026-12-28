@@ -1,4 +1,5 @@
 import * as T from "three";
+import { acting, blinkAt } from "./acting.js";
 import { v } from "./sculpt.js";
 import { wardrobe } from "./wardrobe.js";
 
@@ -124,7 +125,8 @@ function contact() {
  * Face +Z, ground at the root. Set root position and yaw in world space.
  * update takes seconds, metres per second, a fractional gait phase, and
  * head angles in radians (+yaw right in local X, +pitch down). Pass dt=0
- * for an immediate pose, or positive dt for target interpolation.
+ * for an immediate pose, or positive dt for target interpolation. menu uses
+ * the chapter's shared clock. reduced pauses incidental motion only.
  *
  * Supine Arun's chest is at (0, .26, 0). Place the compressing actor .35 m
  * to one side, facing him. Match the rescuer's amount with the patient's
@@ -142,14 +144,19 @@ export function createActor(kind = "player") {
     from,
     elapsed = 0,
     gaze = 0,
+    voice = 0,
+    armLift = 0,
     current;
-  const seed = kind === "mira" ? 1.7 : kind === "arun" ? 4.3 : 0;
+  const seed = kind === "mira" ? 1.7 : kind === "arun" ? 4.3 : kind === "medic" ? 2.9 : 0;
+  const gestureSide = kind === "arun" ? -1 : 1;
   function update(input = {}) {
     const {
       pose = "idle",
       time = 0,
       dt = 0,
       talking = false,
+      reduced = false,
+      menu = false,
       speed = 0,
       phase = time * 0.9,
       lookYaw = 0,
@@ -187,20 +194,30 @@ export function createActor(kind = "player") {
     const buckle = ease(flat, 0.05, 0.34),
       land = ease(flat, 0.28, 0.7),
       roll = ease(flat, 0.49, 0.91);
-    const breath = sin(time * 2.7 + seed) * (1 - flat),
+    const t = reduced ? 0 : time;
+    const breath = sin(t * 2.17 + 0.33 * sin(t * 0.87) + seed) * (1 - flat),
       beat = sin(phase * PI * 2),
       swing = cos(phase * PI * 2);
     const motion = walk ? clamp(speed / (run ? 3.35 : 1.85), 0.45, 1) : 0;
-    const talk = talking
-      ? (typeof talking === "number" ? clamp(talking, 0, 1) : 1) * (1 - ease(flat, 0.28, 0.59))
-      : 0;
-    const gesture = talk * (0.52 + 0.34 * sin(time * 4 + seed) + 0.14 * sin(time * 7.6));
+    const level = talking ? (typeof talking === "number" ? clamp(talking, 0, 1) : 1) : 0;
+    // Speech switches on and off at the dialogue boundary. Let the jaw
+    // respond promptly while the free arm takes longer to rise and settle.
+    if (current && dt > 0 && !reduced) {
+      voice = mix(voice, level, -Math.expm1(-dt * 12));
+      armLift = clamp(level, armLift - dt * 2.1, armLift + dt * 2.8);
+    } else {
+      voice = level;
+      armLift = reduced ? 0 : level;
+    }
+    const cue = acting(kind, pose, t, ease(armLift, 0, 1), input ?? {});
+    const talk = (menu && call && !reduced ? cue.raise : voice) * (1 - ease(flat, 0.28, 0.59));
+    const gesture = talk * (0.52 + 0.34 * sin(t * 4 + seed) + 0.14 * sin(t * 7.6));
     const startled = ease(concern, 0.36, 1);
-    let hx = walk ? beat * (run ? 22 : 36) : 21 * sin(time * 1.1 + seed),
+    let hx = walk ? beat * (run ? 22 : 36) : 21 * sin(t * 1.1 + seed),
       hy = 895 + breath * 2,
       hz = 0;
     let pitch = 0.028 + breath * 0.009,
-      yaw = walk ? swing * 0.12 * motion : sin(time * 1.3 + seed) * 0.027;
+      yaw = walk ? swing * 0.12 * motion : sin(t * 1.3 + seed) * 0.027;
     let headPitch = -0.035,
       tilt = 0;
     if (walk) {
@@ -212,11 +229,20 @@ export function createActor(kind = "player") {
     if (pose === "idle" || point) {
       const recoil = 4 * startled * (1 - startled);
       hz = -38 * recoil;
-      hx += 25 * startled;
       hy -= 16 * concern;
       pitch += 0.055 * concern - 0.09 * recoil;
       yaw += 0.19 * lookYaw + (point ? -0.125 : -0.05 * gesture);
-      tilt = 0.025 * sin(1.07 * time + seed) - 0.027 * gesture;
+      if (point) {
+        tilt = 0.025 * sin(1.07 * t + seed) - 0.027 * gesture;
+      } else {
+        // Settle over the supporting leg and counterbalance at the shoulders.
+        const shift = ease(sin(0.91 * t + seed), -0.75, 0.75) * 2 - 1;
+        hx = 46 * shift + 15 * startled;
+        hy -= 7 * (1 - shift * shift);
+        tilt = 0.048 * shift - gestureSide * 0.044 * cue.raise;
+        pitch += 0.057 * cue.attend + 0.046 * cue.accent;
+        yaw += 0.28 * cue.turn - gestureSide * 0.11 * cue.accent;
+      }
     }
     if (brace) {
       const flinch = sin(PI * depth);
@@ -243,17 +269,17 @@ export function createActor(kind = "player") {
     if (kneel) {
       hy = kind === "mira" ? 403 : 444;
       hz = kind === "mira" ? -153 : -305;
-      pitch = 0.57;
+      pitch = 0.57 + 0.019 * breath - 0.13 * cue.attend;
       headPitch = 0.38;
     }
     if (pose === "clear" || pose === "standby") {
-      pitch = 0.08;
+      pitch = 0.08 + 0.019 * breath - 0.07 * cue.attend;
       headPitch = 0.62;
     }
     if (pose === "check") {
       hy = 475;
       hz = -205;
-      pitch = 0.94 + 0.038 * sin(time * 7);
+      pitch = 0.94 + 0.038 * sin(t * 7);
       headPitch = 0.42;
     }
     if (apply) {
@@ -279,20 +305,23 @@ export function createActor(kind = "player") {
       hz = -132;
       hx = 0;
       pitch = 0.86 + 0.068 * depth;
-      headPitch = 0.53;
+      headPitch = 0.53 - 0.05 * depth + 0.021 * breath;
       yaw = 0;
     }
     if (chest || rest) {
       const lean = sin(PI * seat);
-      pitch = mix(0.31 + 0.038 * sin(time * 4), 0.19 + 0.024 * breath, seat) + 0.19 * lean;
-      tilt = mix(0.14, 0.045, seat);
+      pitch = mix(0.31 + 0.038 * sin(t * 4), 0.19 + 0.024 * breath, seat) + 0.19 * lean;
+      pitch += 0.083 * cue.strain;
+      tilt = mix(0.14, 0.045, seat) + 0.036 * cue.strain;
       hy = mix(hy - 43, 554, seat);
       hz = mix(-47, 0, seat);
       hx *= 1 - seat;
       headPitch = mix(0.16, -0.18, seat) - 0.08 * lean;
     }
     if (call) {
-      tilt = 0.16;
+      tilt = 0.11 + 0.039 * breath;
+      yaw += 0.1 * cue.raise;
+      pitch += 0.05 * cue.accent;
       headPitch = 0.07;
     }
     if (shuffle) {
@@ -316,22 +345,30 @@ export function createActor(kind = "player") {
     const local = (x, y, z) => v(x, y, z).applyQuaternion(spine).add(pelvis);
     const targetYaw = apply
       ? Math.atan2(apply.position.x - hx, apply.position.z - hz) * apply.weight
-      : mix(lookYaw, yaw, drop);
+      : mix(lookYaw + cue.turn, yaw, drop);
     gaze = current && dt > 0 ? mix(gaze, targetYaw, -Math.expm1(-dt * 13)) : targetYaw;
+    const limit = low || call ? 0.31 : 1;
+    const neckYaw = clamp(gaze - yaw, -limit, limit);
     const neck = rotate(
       headPitch +
+        cue.down +
+        0.15 * cue.nod +
         (clamp(lookPitch, low ? -0.2 : -0.72, low ? 0.26 : 0.85) +
-          0.049 * gesture * sin(time * 7.2 + seed)) *
+          0.067 * gesture * sin(t * 7.2 + seed)) *
           (1 - flat),
-      clamp(gaze - yaw, low || call ? -0.31 : -1, low || call ? 0.31 : 1) * (1 - flat),
-      call ? 0.13 : 0.042 * gesture,
+      neckYaw * (1 - flat),
+      call ? 0.13 : 0.042 * gesture + gestureSide * 0.087 * cue.attend - 0.07 * cue.strain,
     );
     const next = {
       pelvis,
       spine,
       neck,
       extension: v(compress ? 1 : 0, 0, 0),
-      expression: v(gesture, brace || chest || rest ? 1 - flat : concern, call ? 1 : 0),
+      expression: v(
+        gesture + 0.44 * cue.accent + 0.37 * cue.attend,
+        brace || chest || rest ? 1 - flat : Math.max(concern, call || kneel ? 0.53 : 0),
+        call ? 1 : 0,
+      ),
       cloth: v(1, low ? 0.9 : 1, 1.07),
       waist: rotate(
         mix(low ? 0.37 : mix(pitch * 0.4, -0.12, seat), -PI / 2, land),
@@ -458,8 +495,15 @@ export function createActor(kind = "player") {
         wrist = v(s * 41, 281 - 44 * depth + (s > 0 ? 40 : 0), 343);
         hand = align(v(-s, 0.055, 0.13), v(0, 0, -1));
         elbow = v(s, 0, -0.35);
+      } else if (kind === "mira" && (pose === "standby" || pose === "kneel")) {
+        // Rest both palms along the sloping pleats, clear of the patient.
+        // A fixed target lets her lean towards the rescuer without sliding.
+        wrist = v(s * 152, 362, 88 + 2 * s);
+        hand = align(v(-s * 0.09, -0.82, 0.58), v(-s, 0, 0));
+        elbow = v(s, 0, -0.45);
+        curl = 0.04;
       } else if (pose === "standby") {
-        wrist = v(s * 148, kind === "mira" ? 315 : 355, kind === "mira" ? 36 : -121);
+        wrist = v(s * 148, 355, -121);
         hand = align(v(0, -0.46, 0.8), up);
         elbow = v(s, 0, -1);
       } else if (pose === "clear") {
@@ -474,7 +518,7 @@ export function createActor(kind = "player") {
         hand = align(front, v(-s, 0, 0));
         elbow = v(s, 0.3, -0.4);
       } else if (kneel || crouch) {
-        wrist = v(s * 185, kneel ? 335 : 513, kneel ? (kind === "mira" ? 246 : 133) : 345);
+        wrist = v(s * 185, kneel ? 335 : 513, kneel ? 133 : 345);
         hand = rotate(-0.55, 0, -s * 0.25);
       } else if (call && s < 0) {
         wrist = v(-144, -23, 48)
@@ -491,13 +535,15 @@ export function createActor(kind = "player") {
         wrist = local(s * 141, 585, 96);
         hand = align(v(-s * 0.34, 0.95, -0.14), v(0, 0, -1));
         elbow = v(s * 0.65, -0.65, 0.95);
-      } else if (rest && s > 0) {
-        wrist.lerp(local(84, 280, 168), seat);
+      } else if ((rest || chest) && s > 0) {
+        const support = mix(cue.raise, 1, seat);
+        wrist.lerp(local(136 - 52 * seat, 173 + 107 * seat, 168), support);
+        wrist.z += 54 * sin(PI * support);
         hand.slerp(
           align(v(-0.9, 0.36, 0).applyQuaternion(spine), up.clone().applyQuaternion(spine)),
-          seat,
+          support,
         );
-        elbow.lerp(v(0.9, -1, 0.07), seat);
+        elbow.lerp(v(0.9, -1, 0.07), support);
       } else if ((chest || rest) && s < 0) {
         wrist = local(-65, 317 + 40 * seat, 165);
         hand = align(v(0.87, 0.38, 0).applyQuaternion(spine), up.clone().applyQuaternion(spine));
@@ -510,10 +556,30 @@ export function createActor(kind = "player") {
         wrist.lerp(local(-124, 342, 188), startled);
         hand.slerp(align(v(0.48, 0.79, -0.22), v(0, 0, -1)), startled);
         elbow.lerp(v(-0.64, -1, 0.13), startled);
-      } else if (talk && s > 0 && !chest && !call && !carry) {
-        wrist = local(192 + 63 * sin(time * 2.8 + seed), 147 + gesture * 136, 270 + gesture * 107);
-        hand = align(v(-0.48, gesture * 0.46, 1), v(0.62 * gesture, 1, 0));
-        elbow = v(s * 0.66, -1, -0.5);
+      } else if (pose === "idle" || call) {
+        const relax = sin(t * 1.49 + seed + s);
+        wrist.z += 24 * relax - (menu ? 18 : 0);
+        curl = 0.25 + 0.09 * relax;
+        if (s === gestureSide && cue.raise) {
+          // The elbow leads out. Turn the palm up and uncurl the fingers
+          // towards the end of the arc, with a smaller beat on each phrase.
+          const lift = cue.raise;
+          const emphasis = 0.77 * cue.accent + 0.23 * gesture;
+          const open = ease(lift, 0.12, 1);
+          const reach = local(
+            s * (142 + 62 * emphasis),
+            145 + 114 * emphasis - 38 * cue.indicate,
+            272 + 108 * emphasis + 143 * cue.indicate,
+          );
+          wrist.lerp(reach, lift);
+          wrist.x += s * 52 * sin(PI * lift);
+          wrist.y += 42 * sin(PI * lift);
+          const palm = align(v(-s * 0.48, 0.1 + emphasis * 0.37, 1), v(s, 0.62, 0));
+          if (cue.indicate) palm.slerp(align(v(-0.15, -0.34, 1), v(-1, 0.39, 0)), cue.indicate);
+          hand.slerp(palm, open);
+          elbow.lerp(v(s * 0.72, -1, -0.45), lift);
+          curl = mix(curl, 0.12 - 0.08 * emphasis, open);
+        }
       }
       if (caseGrip) {
         wrist.lerp(
@@ -547,13 +613,7 @@ export function createActor(kind = "player") {
     }
     // Blend targets, then solve the limbs. Gait and compression depth are
     // already time-varying inputs and must remain in phase with the caller.
-    const action = gripping
-      ? "grip" + gripping
-      : signalMoving
-        ? "moving" + pose
-        : talk && pose === "idle"
-          ? "speaking"
-          : pose;
+    const action = gripping ? "grip" + gripping : signalMoving ? "moving" + pose : pose;
     if (previous !== action) {
       from = current;
       elapsed = 0;
@@ -604,25 +664,33 @@ export function createActor(kind = "player") {
       0.98,
     );
     pony.rotation.x =
-      0.045 * sin(time * 3.5) + (walk ? 0.13 * sin(phase * 4 * PI - 0.61) : 0) - lean * 0.55;
-    pony.rotation.z = lean * 0.58 + (walk ? 0.14 * swing : 0.035 * sin(time * 2) + flat * 1.31);
+      0.045 * sin(t * 3.5) + (walk ? 0.13 * sin(phase * 4 * PI - 0.61) : 0) - lean * 0.55;
+    pony.rotation.z = lean * 0.58 + (walk ? 0.14 * swing : 0.035 * sin(t * 2) + flat * 1.31);
     pony.position.z = -117 + flat * 94;
-    const blink = (time + seed + 0.42) % 7.93;
-    const openness =
-      ease(Math.min(Math.abs(blink - 0.1), Math.abs(blink - 3.29)), 0.01, 0.096) *
-      (1 - ease(flat, 0.28, 0.49));
+    const squeeze = brace ? 0.61 * sin(PI * depth) : 0.53 * cue.strain;
+    const openness = (1 - blinkAt(t + seed + 0.42)) * (1 - squeeze) * (1 - ease(flat, 0.28, 0.49));
+    // Eyes acquire a new target first, then recenter as the neck catches up.
+    const eyeLead = targetYaw - yaw - neckYaw;
+    mesh.material.userData.gaze.set(
+      clamp(cue.eyesX + 13 * eyeLead, -4.8, 4.8) * (1 - flat),
+      cue.eyesY - (apply || compress || kneel ? 1.5 : 0),
+      openness,
+    );
     eyes.scale.y = Math.max(0.01, openness);
-    eyes.position.z = -17 * (1 - T.MathUtils.smoothstep(openness, 0, 0.4));
-    lashes.position.z = -17 * T.MathUtils.smoothstep(openness, 0.15, 0.45);
+    eyes.position.y = 67 - 2.4 * (1 - openness);
+    eyes.position.z = -17 * (1 - ease(openness, 0, 0.4));
+    lashes.position.z = -17 * ease(openness, 0.15, 0.45);
+    const syllable = 0.75 + 0.42 * sin(time * 26 + seed) + 0.28 * sin(time * 17);
+    mouth.scale.x = 1 - 0.095 * talk * syllable;
     mouth.scale.y =
       0.18 +
-      talk * (0.75 + 0.37 * sin(time * 26) + 0.26 * sin(time * 17)) +
-      (chest || rest ? (0.47 - 0.24 * seat + 0.08 * breath) * (1 - flat) : 0);
+      talk * syllable +
+      (chest || rest ? (0.47 - 0.24 * seat + 0.12 * breath - 0.21 * cue.strain) * (1 - flat) : 0);
     jaw.position.y = 5 - 6 * mouth.scale.y;
     brows.forEach((b, i) => {
       const { x: emphasis, y: tension } = next.expression;
-      b.position.y = 93 + emphasis * (i ? 6 : 4) + tension * 5;
-      b.rotation.z = (i ? 1 : -1) * (0.07 * emphasis - 0.29 * tension);
+      b.position.y = 93 + emphasis * (i ? 6 : 4) + tension * 5 - squeeze * 9;
+      b.rotation.z = (i ? 1 : -1) * (0.07 * emphasis - 0.29 * tension - 0.14 * squeeze);
     });
     // Phone geometry is parented to the head. Drive it from the hand, even
     // while the hand is lifting to the ear or lowering to the waist.

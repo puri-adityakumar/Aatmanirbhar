@@ -49,7 +49,7 @@ try {
       try {
         localStorage.setItem(
           "aatmanirbhar/1",
-          JSON.stringify({ quality: "low", language: initial, arrestPlays: noShock ? 1 : 0 }),
+          JSON.stringify({ quality: "low", introduced: true, language: initial, arrestPlays: noShock ? 1 : 0 }),
         );
       } catch {}
       let id = 0,

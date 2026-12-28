@@ -1,0 +1,108 @@
+.playback {
+  background: none;
+}
+.playback .showcase .tool,
+.playback.ended :is(.showcase, .demo-exit, .demo-label, .demo-motion, .tool) {
+  display: none;
+}
+.playback .showcase .hud {
+  position: absolute;
+  inset: 0;
+}
+.playback .showcase .signal {
+  top: calc(var(--top) + 56px);
+}
+.playback .demo-label,
+.playback .demo-exit {
+  position: absolute;
+  display: flex;
+  gap: 7px;
+  top: var(--top);
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 30px;
+  font-size: clamp(13px, 1.2cqw, 18px);
+  font-weight: 740;
+  line-height: 1.25;
+  min-height: 44px;
+  background: #061f21ea;
+}
+.playback .demo-label {
+  color: var(--mint);
+  left: calc(var(--left) + 57px);
+}
+.playback .demo-exit {
+  right: var(--right);
+  min-width: 44px;
+  max-width: 24%;
+}
+.playback :is(.demo-label, .demo-exit) svg {
+  width: 15px;
+  height: 15px;
+}
+.playback #hud .action.illustrated {
+  background: var(--mint);
+  color: var(--ink);
+  box-shadow: 0 0 0 5px #8eead350;
+  border-color: var(--mint);
+}
+.playback.ended {
+  display: grid;
+  place-items: center;
+  background: #081f2175;
+}
+.demo-finish {
+  width: min(85%, 350px);
+  padding: clamp(14px, 3cqh, 25px);
+  border: 1px solid var(--line);
+  background: #092829f7;
+  border-radius: 18px;
+  display: grid;
+  text-align: center;
+  gap: 12px;
+}
+.demo-finish h2 {
+  font-size: clamp(19px, 2.1cqw, 28px);
+  text-wrap: balance;
+}
+.demo-finish button {
+  min-height: 44px;
+}
+.playback .demo-motion {
+  position: absolute;
+  top: calc(var(--top) + 57px);
+  left: var(--left);
+  background: var(--mint);
+  color: var(--ink);
+  width: 44px;
+  height: 36px;
+  font-size: 17px;
+  font-weight: 760;
+  border-radius: 9px;
+}
+@container screen (max-width: 1000px) {
+  .playback .demo-label {
+    left: var(--left);
+    top: calc(var(--top) + 51px);
+    padding: 6px 8px;
+    min-height: 26px;
+    max-width: 19%;
+  }
+  .playback .demo-label svg {
+    display: none;
+  }
+  .playback .demo-motion {
+    top: calc(var(--top) + 102px);
+  }
+  .playback .demo-exit {
+    gap: 3px;
+    max-width: 19%;
+    padding: 6px 8px;
+  }
+  .playback .demo-exit svg {
+    display: none;
+  }
+  .playback #task {
+    max-width: 50%;
+  }
+}

@@ -2,6 +2,7 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { fittings, print, seeded } from "./build.js";
 import { planter } from "./garden.js";
+import { label } from "./signage.js";
 
 const cream = "#eadfc5",
   ink = "#21393d",
@@ -109,13 +110,18 @@ function screen(night) {
       courtyard(c, 154, 66, 430);
       for (let i = 0; i < 6; i++) rect(swatches[i], 455 + i * 22, 293, 18, 12);
     }
-    c.fillStyle = night ? "#84b4b8" : ink;
-    c.font = "bold 12px sans-serif";
-    c.fillText(night ? "01   /   FLOOR PLAN" : "02   /   COURTYARD", 154, 305);
     const sheen = c.createLinearGradient(0, 0, 520, 170);
     sheen.addColorStop(0, "#c7edff32");
     sheen.addColorStop(0.7, "#cedef103");
     rect(sheen, 0, 0, 640, 362);
+    return (c, words) => {
+      const y = night ? 302 : 288;
+      rect(night ? "#213742" : "#f5eddc", 150, y - 2, 298, 32);
+      c.fillStyle = night ? "#a3d2d5" : ink;
+      const title = night ? "01  /  " + words.plan : "02  /  " + words.courtyard;
+      label(c, title, 154, y, 290, 27, 22);
+      rect(sheen, 150, y - 2, 298, 32);
+    };
   };
 }
 
@@ -161,10 +167,9 @@ function pinboard(c, w, h) {
     rect(ink, 21, 274, 83, 6);
     rect(ink, 387, 274, 34, 6);
   });
+  let sheet;
   pin(538, 44, 268, 376, 0.035, "#efe9d5", () => {
-    c.fillStyle = ink;
-    c.font = "bold 20px sans-serif";
-    c.fillText("COURTYARD", 22, 47);
+    sheet = c.getTransform();
     courtyard(c, 22, 66, 224);
     plan(c, 31, 207, 0.51, false);
     rect(ink, 21, 348, 85, 4);
@@ -191,6 +196,12 @@ function pinboard(c, w, h) {
         for (let j = 0; j < 3; j++) rect("#64402c", 8, 24 + j * 10, 24 + 25 * rng(), 1.5);
       },
     );
+  return (c, words) => {
+    c.setTransform(sheet);
+    rect("#efe9d5", 18, 19, 232, 43);
+    c.fillStyle = ink;
+    label(c, words.courtyard, 22, 22, 224, 36, 28);
+  };
 }
 
 // A single footprint shader per surface. The kit supplies an XY plane
@@ -201,7 +212,7 @@ function footprints(desk, kit, points, ...settings) {
   shade.geometry = mergeGeometries(points.map(([x, z]) => tile.clone().translate(x, -z, 0)));
 }
 
-export function workstation(scene, k, r) {
+export function workstation(scene, k, r, signs) {
   const desk = k.group(0.05, 0, 2.96, Math.PI);
   const oak = fittings(desk, k.matWood);
   const gear = fittings(desk, k.std("#ffffff", 0.54, 0.12));
@@ -224,7 +235,7 @@ export function workstation(scene, k, r) {
   k.contact(desk, 0, 0, 2.36, 1.18, 0.47, 5, -0.748);
   const board = k.group(0.05, 1.116, r.back - 0.028, Math.PI);
   k.box(board, k.matWood, 2.38, 0.964, 0.045, 0, 0, 0, 0.003);
-  print(board, pinboard, 2.31, 0.901, 0, 0, 0.024, false, 1360);
+  signs.print(board, pinboard, 2.31, 0.901, 0, 0, 0.024, false, 1360);
   const mouse = new T.SphereGeometry(1, 14, 8);
   const monitors = [];
   for (const side of [-1, 1]) {
@@ -234,7 +245,7 @@ export function workstation(scene, k, r) {
     box(ink, 0.24, 0.014, 0.178, x, 0.007, -0.174);
     box(graphite, 0.053, 0.29, 0.046, x, 0.152, -0.208);
     k.box(pivot, k.std(graphite, 0.37, 0.22), 0.57, 0.342, 0.033, 0, 0.169, 0, 0.004);
-    print(pivot, screen(side === 1), 0.549, 0.311, 0, 0.176, 0.017, true, 640);
+    signs.print(pivot, screen(side === 1), 0.549, 0.311, 0, 0.176, 0.017, true, 640);
     box("#1e3536", 0.636, 0.004, 0.258, x + 0.051, 0.002, 0.138);
     box("#768486", 0.381, 0.012, 0.126, x, 0.01, 0.143);
     for (let row = 0; row < 5; row++) {

@@ -1,6 +1,8 @@
 @import "./ui/fonts.css";
 @import "./ui/hud.css";
 @import "./ui/film.css";
+@import "./ui/guide.css";
+@import "./ui/reference.css";
 
 :root {
   color-scheme: dark;
@@ -306,7 +308,6 @@ footer {
   animation: arrive 0.4s ease-out;
 }
 .eyebrow,
-.chapter .number,
 h3 {
   font-family: var(--display);
   font-size: 13px;
@@ -430,7 +431,7 @@ kbd:not(:lang(en)) {
 }
 footer nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--count, 3), minmax(0, 1fr));
   gap: clamp(14px, 2vw, 31px);
 }
 .chapter {
@@ -451,15 +452,10 @@ footer nav {
   width: 1.3em;
   height: 1.3em;
 }
-.chapter[aria-pressed="true"] svg,
-.chapter[aria-pressed="true"] .number {
+.chapter[aria-pressed="true"] svg {
   color: var(--apricot);
 }
-.chapter .number {
-  letter-spacing: 0.05em;
-  color: #d2dfdb8f;
-  font-size: 0.78em;
-}
+
 .chapter i {
   color: var(--mint);
   margin-left: auto;
@@ -950,7 +946,7 @@ input[type="range"] {
   }
 }
 @media (max-width: 434px) and (orientation: portrait) {
-  .home [data-do="help"] {
+  .home:not(.welcome) .brand span {
     display: none;
   }
   .home .launch {
@@ -1098,14 +1094,12 @@ input[type="range"] {
     margin: 0;
   }
 }
-@media (pointer: coarse), (max-width: 720px) {
-  .pc,
-  .primary kbd {
-    display: none !important;
-  }
-  .mobile:not([hidden]) {
-    display: flex !important;
-  }
+.phone .pc,
+.phone .primary kbd {
+  display: none !important;
+}
+.phone .mobile:not([hidden]) {
+  display: flex !important;
 }
 .reduced *,
 .reduced *::before,

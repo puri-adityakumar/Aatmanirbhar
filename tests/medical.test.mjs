@@ -285,3 +285,41 @@ test("pressing Space across the room cannot count as contact with Arun", () => {
   assert.equal(r.stage, "pain");
   assert.equal(timeOf(r, "awake"), undefined);
 });
+
+test("one early interaction followed by a released press never strands the AED", () => {
+  for (const fps of [30, 60, 144]) {
+    const {r, step, play, until, check, taps} = drill({fps});
+    check();
+    until(() => r.stage === "clear", taps());
+    step({use:true});
+    play(2.75);
+    step({use:true});
+    until(() => r.stage === "shock");
+    assert.equal(timeOf(r, "shock"), undefined);
+    play(0.24);
+    step({use:true});
+    assert.equal(r.stage, "resume");
+    assert.equal(r.history.filter(ev => ev.action === "shock").length, 1);
+  }
+});
+
+test("practice handover stays on schedule and cannot grant credit for isolated taps", () => {
+  for (const shock of [true, false]) for (const [first, last] of [[0,1],[1,1],[2,8],[8,2],[8,8]]) {
+    const {r, step, play, until, check, device} = drill({mode:"practice", shock});
+    check();
+    function compress(count) {
+      for(let n = 0; n < count; n++) {
+        step({press:true});
+        play(beat-1/60);
+      }
+    }
+    compress(first);
+    until(() => r.stage === "clear");
+    device();
+    compress(last);
+    until(() => r.stage === "done");
+    assert.equal(r.passed, first >= 3 && last >= 3);
+    assert.ok(timeOf(r, "handover") > 0);
+    if (!r.passed) assert.ok(summary(r, en).hint);
+  }
+});

@@ -1,5 +1,5 @@
 import { Box3, MathUtils, Ray, Vector3, type PerspectiveCamera } from "three";
-import type { Motor } from "./motor.ts";
+import { crawlSpeed, type Motor } from "./motor.ts";
 import { clamp, desk, fixtures, legs, room, type Obstacle } from "./room.ts";
 
 export type View = "first" | "third";
@@ -25,9 +25,13 @@ const interior = new Box3(
   new Vector3(room.left, -0.75, room.front),
   new Vector3(room.right, 2.55, room.back),
 ).expandByScalar(-clearance);
+const posts = legs.map((box) => solid(box, -0.75, 0));
+const postCorners = posts.flatMap(({ min, max }) =>
+  [min.x, max.x].flatMap((x) => [min.z, max.z].map((z) => ({ x, z, top: max.y }))),
+);
 const solids = [
   ...fixtures.map((box) => solid(box, -0.75, box.top)),
-  ...legs.map((box) => solid(box, -0.75, 0)),
+  ...posts,
   // Include the desk aprons and the objects on its surface.
   solid(desk, -0.145, 0),
   solid({ left: -0.5, right: 0.35, front: -0.34, back: 0.235 }, 0, 0.32),
@@ -47,6 +51,7 @@ export function createCameraRig(camera: PerspectiveCamera) {
   let lastView: View | undefined;
   let height = 0,
     stance = 0,
+    bobWeight = 0,
     yaw = 0,
     pitch = 0,
     distance = 0;
@@ -54,6 +59,30 @@ export function createCameraRig(camera: PerspectiveCamera) {
   function limit(box: Box3, length: number) {
     if (box.containsPoint(ray.origin)) return 0;
     return ray.intersectBox(box, hit) ? Math.min(length, hit.distanceTo(ray.origin)) : length;
+  }
+
+  // A small turn can put an entire post between the camera and the player.
+  // Ease in as the arm grazes a vertical edge. Never extend past a solid hit.
+  function easePastPosts(length: number) {
+    const { origin, direction } = ray;
+    const horizontal = Math.hypot(direction.x, direction.z);
+    // Start cushioning the turn about 13 degrees before the corner.
+    const margin = 0.24 * horizontal;
+    if (Math.min(origin.y, origin.y + direction.y * length) > clearance + margin * length)
+      return length;
+    let available = length;
+    for (const corner of postCorners) {
+      const x = corner.x - origin.x,
+        z = corner.z - origin.z;
+      const along = (x * direction.x + z * direction.z) / (horizontal * horizontal);
+      if (along <= 0 || along >= available) continue;
+      const side = (x * direction.z - z * direction.x) / horizontal;
+      const above = Math.max(0, origin.y + along * direction.y - corner.top);
+      const miss = Math.hypot(side, above);
+      const blend = MathUtils.smoothstep(miss, 0, margin * along);
+      available = Math.min(available, MathUtils.lerp(along, length, blend));
+    }
+    return available;
   }
 
   // Project the arm onto the floor to find furniture it currently passes
@@ -82,26 +111,27 @@ export function createCameraRig(camera: PerspectiveCamera) {
     const snap = !lastView || options.reduced;
     const snapArm = snap || lastView !== options.view;
     const gap = Math.max(desk.left - p.x, p.x - desk.right, desk.front - p.z, p.z - desk.back);
-    if (third) {
-      // Follow the body through its drop and rise. Shorten the drop when
-      // crawling could bring the player under the desktop before it ends.
-      const duration = p.crouched ? clamp((gap - clearance) / 0.96, 0.09, 0.34) : 0.24;
-      stance = snapArm
-        ? Number(p.crouched)
-        : clamp(stance + (p.crouched ? dt : -dt) / duration, 0, 1);
-      height = MathUtils.lerp(standingEye, crouchedEye, MathUtils.smoothstep(stance, 0, 1));
-    } else {
-      const eye = p.crouched ? crouchedEye : standingEye;
-      height = snap ? eye : MathUtils.damp(height, eye, 19, dt);
+    // Both views follow the same eased drop and rise, even when switching
+    // cameras mid-step. Only speed up the remaining drop if the desk is close.
+    if (snap) stance = Number(p.crouched);
+    else if (!p.crouched) stance = Math.max(0, stance - dt / 0.24);
+    else if (dt > 0) {
+      const timeToEdge = Math.max(0, gap - clearance) / crawlSpeed;
+      const required = ((1 - stance) * dt) / (dt + timeToEdge);
+      stance = Math.min(1, stance + Math.max(dt / 0.34, required));
     }
+    height = MathUtils.lerp(standingEye, crouchedEye, MathUtils.smoothstep(stance, 0, 1));
     // A sudden drop against the edge must clear the wood before moving under it.
     if (p.crouched && gap < clearance + 0.01) {
       height = Math.min(height, -0.23);
     }
-    const bob =
+    // A collision can stop the feet in a single frame. Settle the weight
+    // of the step without filtering look input or moving the eye sideways.
+    bobWeight =
       options.reduced || third
         ? 0
-        : Math.sin(4 * Math.PI * p.phase) * Math.min(1, p.speed / 1.85) * 0.009;
+        : MathUtils.damp(bobWeight, Math.min(1, p.speed / 1.85), 18, dt);
+    const bob = Math.sin(4 * Math.PI * p.phase) * bobWeight * 0.009;
     ray.origin.set(p.x, height + bob, p.z);
 
     // Keep direct first-person aiming. A short follow in third person softens
@@ -136,6 +166,7 @@ export function createCameraRig(camera: PerspectiveCamera) {
       if (ray.intersectBox(interior, hit)) {
         available = Math.min(available, ray.origin.distanceTo(hit));
       }
+      available = easePastPosts(available);
       for (const box of solids) available = limit(box, available);
       if (p.crouched && stance < 1) available = limitDescent(available);
       for (const npc of options.obstacles ?? []) {
@@ -179,6 +210,7 @@ export function createCameraRig(camera: PerspectiveCamera) {
     update,
     reset() {
       lastView = undefined;
+      bobWeight = 0;
     },
   };
 }

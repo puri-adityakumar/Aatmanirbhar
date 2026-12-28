@@ -1,10 +1,13 @@
-import { MeshStandardMaterial } from "three";
+import { MeshStandardMaterial, Vector3 } from "three";
 
 // One opaque draw per actor. Each vertex carries roughness, skin mask, detail
 // selector and metalness. Both thread and iris coordinates precede skinning.
 export function castMaterial() {
   const material = new MeshStandardMaterial({ vertexColors: true });
+  const gaze = new Vector3(0, 0, 1);
+  material.userData.gaze = gaze;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.castGaze = { value: gaze };
     const varyings = "varying vec4 vFinish;\nvarying vec2 vDetail;\n";
     shader.vertexShader =
       varyings +
@@ -19,6 +22,7 @@ export function castMaterial() {
       );
     shader.fragmentShader =
       varyings +
+      "uniform vec3 castGaze;\n" +
       shader.fragmentShader
         .replace(
           "#include <metalnessmap_fragment>",
@@ -35,7 +39,9 @@ export function castMaterial() {
         } else if (vFinish.z > .25) {
           // The cornea, limbus, iris and pupil share one curved, clipped eye
           // surface. The opening of the lid determines how much iris is visible.
-          vec2 p = vDetail - vec2(0., 1.05);
+          // Move the iris within the existing eye surface. Undo the vertical
+          // lid scale in texture space so squinting clips a round pupil.
+          vec2 p = vec2(vDetail.x, vDetail.y * castGaze.z) - castGaze.xy - vec2(0., 1.05);
           float r = length(p);
           float px = clamp(fwidth(r), .28, 1.9);
           vec3 iris = mix(vec3(.032,.010,.005), vec3(.18,.069,.021), clamp(.48-.068*p.y,0.,1.));

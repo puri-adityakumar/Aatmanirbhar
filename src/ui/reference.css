@@ -1,0 +1,301 @@
+/* The first visit has one primary action and a route straight to the drills. */
+.home.welcome .feature {
+  max-width: min(56vw, 650px);
+}
+.welcome .feature h1 {
+  margin-top: 0;
+}
+.welcome .feature p {
+  font-size: clamp(16px, 1.45vw, 23px);
+  font-weight: 590;
+  color: #eff9f5;
+  text-wrap: balance;
+  margin: 0;
+}
+.welcome .launch {
+  gap: 13px;
+}
+.welcome .language {
+  border-radius: 13px;
+  height: clamp(49px, 9vh, 56px);
+  font-size: clamp(15px, 1.2vw, 19px);
+}
+.welcome .browse {
+  margin-top: clamp(8px, 1.4vh, 24px);
+  color: #cbf6ec;
+  min-height: 46px;
+  font-size: clamp(14px, 1.15vw, 19px);
+  font-weight: 700;
+  text-align: left;
+}
+.welcome .browse:is(:hover, :focus-visible) {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.welcome .browse svg {
+  width: 17px;
+}
+.home nav:not([data-count="3"]) {
+  gap: clamp(8px, 1.35vw, 24px);
+}
+.home nav:not([data-count="3"]) .chapter {
+  gap: clamp(5px, 0.75vw, 13px);
+  font-size: clamp(13px, 1.2vw, 22px);
+  line-height: 1.3;
+  text-align: left;
+  min-width: 0;
+  min-height: 46px;
+}
+.chapter span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.guide-links,
+.reference-heading,
+.reference .bindings dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.guide-links {
+  align-items: stretch;
+  margin: 8px 0 20px;
+}
+.guide-links button {
+  font-size: 15px;
+  min-height: 48px;
+  gap: 8px;
+  flex: 1;
+  padding: 8px 12px;
+  line-height: 1.25;
+}
+.guide-links .item {
+  background: #071d20b3;
+  border: 1px solid var(--line);
+}
+.reference-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.reference-heading h3 {
+  margin: 0;
+  color: var(--mint);
+}
+.reference-heading .switch button {
+  padding-inline: 13px;
+}
+.reference .bindings {
+  gap: 4px 24px;
+  margin: 9px 0 16px;
+}
+.reference .bindings > div {
+  min-height: 44px;
+  font-size: 14px;
+}
+.reference .bindings dd {
+  margin: 0;
+  gap: 4px;
+  flex: none;
+}
+.reference dd svg {
+  width: 24px;
+  height: 24px;
+  color: var(--mint);
+}
+.reference dd small {
+  margin-right: 2px;
+  color: var(--mint);
+}
+.reference kbd {
+  min-width: 23px;
+  padding-inline: 5px;
+  font:
+    700 13px/1.23 Manrope,
+    Indic,
+    sans-serif;
+}
+.reference details {
+  border-block: 1px solid var(--line);
+}
+.reference summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  color: #fdfcf5;
+  min-height: 45px;
+  font-weight: 700;
+}
+.reference summary::-webkit-details-marker {
+  display: none;
+}
+.reference details[open] summary svg {
+  transform: rotate(180deg);
+}
+.reference summary svg {
+  margin-left: auto;
+  width: 18px;
+}
+.reference .notice {
+  margin-bottom: 0;
+}
+.reference .watch {
+  margin-bottom: 10px;
+}
+@media (max-width: 1020px) {
+  .home nav:not([data-count="3"]) .chapter {
+    flex-direction: column;
+    text-align: center;
+    justify-content: flex-start;
+    position: relative;
+  }
+  .home nav:not([data-count="3"]) .chapter i {
+    margin: 0;
+    position: absolute;
+    top: 3px;
+    right: 0;
+  }
+  .home nav:not([data-count="3"]) .chapter i svg {
+    width: 15px;
+  }
+}
+@media (orientation: portrait) and (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .home.welcome .feature {
+    max-width: 100%;
+    padding-bottom: max(4svh, 18px);
+  }
+  .home.welcome .launch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .home.welcome .language {
+    height: 49px;
+    justify-content: center;
+    font-size: 15px;
+  }
+  .welcome .language select {
+    text-align: center;
+    min-width: 100%;
+  }
+  .home:has(nav:not([data-count="3"])) header {
+    margin-bottom: 9svh;
+  }
+  .home nav:not([data-count="3"]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    justify-content: center;
+  }
+  .home nav:not([data-count="3"]) .chapter {
+    flex: 1 0 29%;
+    min-height: 49px;
+    padding-block: 6px;
+  }
+  .home nav[data-count="4"] .chapter {
+    flex-basis: 45%;
+  }
+  .home nav:not([data-count="3"]) .chapter > svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .welcome .feature p {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  .home.welcome .language {
+    height: 44px;
+    font-size: 14px;
+  }
+  .welcome .browse {
+    margin-top: 1px;
+    min-height: 42px;
+  }
+  .home nav:not([data-count="3"]) .chapter {
+    gap: 3px;
+    padding-block: 6px 3px;
+    font-size: clamp(11.5px, 1.85vw, 14px);
+  }
+}
+@container screen (width < 680px) {
+  .help .reference .bindings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .guide-links button {
+    padding: 7px;
+    font-size: 14px;
+  }
+  .reference-heading .switch button {
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+}
+@container screen (width < 400px) {
+  .guide-links {
+    gap: 6px;
+  }
+  .guide-links svg {
+    display: none;
+  }
+  .reference .bindings > div {
+    font-size: 13px;
+  }
+}
+
+.home .feature .mode-note {
+  color: #d7eee9;
+  font-size: clamp(13px, 1.05vw, 17px);
+  margin: 7px 0 0 3px;
+  line-height: 1.32;
+}
+.home .mode-note + .launch {
+  margin-top: clamp(12px, 2.4vh, 28px);
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .home .feature .mode-note {
+    margin: 3px 0 0 2px;
+    font-size: 12px;
+  }
+  .home .mode-note + .launch {
+    margin-top: 6px;
+  }
+}
+
+/* The longest labels use unbroken words. Preserve each shaped word whole. */
+.home.welcome .feature h1:lang(en),
+.home[data-world="field"] .feature h1:lang(en) {
+  max-width: 6em;
+}
+@media (min-width: 761px) and (min-height: 591px) and (min-aspect-ratio: 4/5) {
+  .home[data-world="field"] .feature {
+    max-width: min(51vw, 760px);
+  }
+  .home[data-world="field"] .feature h1:lang(en) {
+    font-size: clamp(45px, min(7.1vw, 10.2vh), 136px);
+  }
+  .home.welcome .feature h1:lang(ta),
+  .home[data-world="field"] .feature h1:lang(ta) {
+    max-width: 12em;
+    font-size: clamp(35px, min(4.55vw, 8vh), 80px);
+  }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .home[data-world="field"] .feature h1:lang(ml) {
+    font-size: min(3.5vw, 6.7vh);
+    max-width: 17em;
+  }
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  .home[data-world="field"] .feature h1:lang(ml) {
+    font-size: 7.25vw;
+  }
+  .home:has(nav:not([data-count="3"])) header {
+    margin-bottom: 6svh;
+  }
+}

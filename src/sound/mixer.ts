@@ -1,6 +1,7 @@
 import { createFoley, type Foley } from "./foley.ts";
+import { createFields, type FieldScene } from "./fields.ts";
 
-export type Scene = "menu" | "quake" | "pain" | "arrest" | "review";
+export type Scene = "menu" | "quake" | "pain" | "arrest" | "review" | FieldScene;
 export type Cue =
   | "step"
   | "crawl"
@@ -14,6 +15,17 @@ export type Cue =
   | "complete"
   | "warning";
 export type Actor = "mira" | "arun" | "coach" | "aed";
+
+const roomLevels: Record<Scene, number> = {
+  menu: 0.72,
+  quake: 0.86,
+  pain: 0.55,
+  arrest: 0.38,
+  fire: 0,
+  "fire-outside": 0,
+  flood: 0,
+  review: 0,
+};
 
 const vary = (low: number, high: number) => low + Math.random() * (high - low);
 export const clamp = (value: number, min = 0) =>
@@ -224,6 +236,24 @@ export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
     amount = 0,
     keys = 0,
     desk = 0;
+  let fields: ReturnType<typeof createFields> | undefined;
+  let field: FieldScene | undefined;
+  let silent = false,
+    effectsOn = true;
+
+  function updateFields() {
+    const next =
+      scene === "fire" || scene === "fire-outside" || scene === "flood"
+        ? scene
+        : undefined;
+    // A suspended context keeps its exact playhead. Defer building a new
+    // soundscape while paused or muted, even if the player changes scenes.
+    if (next === field) return;
+    field = silent || !effectsOn ? undefined : next;
+    if (field) fields ??= createFields(ctx, world, air);
+    fields?.scene(field);
+  }
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   function ambience() {
     let next: number;
@@ -254,7 +284,9 @@ export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
     timer = setTimeout(ambience, next);
   }
 
-  function update(next: Scene, shaking: number, silent: boolean) {
+  function update(next: Scene, shaking: number, quiet: boolean) {
+    silent = quiet;
+    if (next !== "quake") shaking = 0;
     const changed = scene !== next || !!amount !== !!shaking;
     if (changed || silent) {
       clearTimeout(timer);
@@ -264,11 +296,8 @@ export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
     scene = next;
     amount = shaking;
     foley.scene(scene === "quake", amount > 0);
-    room.gain.setTargetAtTime(
-      { menu: 0.72, quake: 0.86, pain: 0.55, arrest: 0.38, review: 0 }[scene],
-      ctx.currentTime,
-      0.16,
-    );
+    updateFields();
+    room.gain.setTargetAtTime(roomLevels[scene], ctx.currentTime, 0.16);
     tremor.gain.setTargetAtTime(amount, ctx.currentTime, amount ? 0.17 : 0.06);
     if (
       !silent &&
@@ -309,8 +338,11 @@ export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
     play,
     volume: (level: number) =>
       master.gain.setTargetAtTime(level, ctx.currentTime, 0.012),
-    effects: (level: number) =>
-      effects.gain.setTargetAtTime(level, ctx.currentTime, 0.012),
+    effects(level: number) {
+      effects.gain.setTargetAtTime(level, ctx.currentTime, 0.012);
+      effectsOn = level > 0;
+      updateFields();
+    },
     duck: (active: boolean) =>
       world.gain.setTargetAtTime(
         active ? 0.35 : 1,
@@ -319,6 +351,7 @@ export function createMixer(ctx: AudioContext, volume = 1, sounds: Foley = {}) {
       ),
     dispose() {
       clearTimeout(timer);
+      fields?.dispose();
       foley.dispose();
       master.disconnect();
       void ctx.close().catch(() => {});

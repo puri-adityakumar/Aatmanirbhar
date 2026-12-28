@@ -1,4 +1,5 @@
 // Hold real asset requests so even a fast local build exercises all startup states.
+import { text } from "../src/copy.ts";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({
     viewport: { width: 844, height: 390 },
+    locale: "bn-IN",
     hasTouch: true,
     isMobile: true,
   });
@@ -41,10 +43,12 @@ try {
   // The logo is already in the HTML, with recovery if the script is missing.
   await page.goto(site);
   await page.locator("#boot a").waitFor({ state: "visible", timeout: 6000 });
+  assert.equal(await page.locator("#boot a").textContent(), text.bn.reload);
   failure = "texture";
   await page.click("#boot a");
   await page.waitForSelector('#start[data-do="reload"]');
   await page.waitForSelector('[role="alert"]');
+  assert.equal(await page.locator('[role="alert"]').textContent(), text.bn.loadError);
   console.log("Recovery available for both a missing module and a failed texture");
   failure = "";
   const loading = page.waitForEvent("domcontentloaded");

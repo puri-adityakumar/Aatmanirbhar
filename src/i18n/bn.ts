@@ -47,7 +47,7 @@ export const bn: Copy = {
   pause: "থামান",
   paused: "খেলা থেমে আছে",
   resume: "চালিয়ে যান",
-  restart: "ফের শুরু করুন",
+  restart: "শুরু থেকে খেলুন",
   home: "পরিস্থিতি বাছুন",
   back: "ফিরুন",
   close: "বন্ধ করুন",

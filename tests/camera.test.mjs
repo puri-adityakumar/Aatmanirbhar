@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PerspectiveCamera } from "three";
+import { Box3, PerspectiveCamera, Ray, Vector3 } from "three";
 import { advance, idle, patient, start } from "../src/game/engine.ts";
 import { obstaclesForActors } from "../src/game/direction.ts";
 import { createCameraRig, createMotor, insideDesk } from "../src/motion/index.ts";
-import { fixtures } from "../src/motion/room.ts";
+import { fixtures, legs } from "../src/motion/room.ts";
 import { framing } from "../src/motion/shot.js";
 
 // Exercise the same shoulder offset, moving actors and patient as the game.
@@ -53,6 +53,64 @@ test("the camera clears the rear workstation smoothly while dropping and crawlin
           assert.ok(camera.position.z - motor.z > 1, "the arm extends again in open space");
         }
       }
+    }
+  }
+});
+
+test("first-person crouching and rising ease in and out, including a mid-drop view change", () => {
+  for (const fps of [30, 60, 120]) {
+    const camera = new PerspectiveCamera();
+    const rig = createCameraRig(camera);
+    const first = { view: "first", reduced: false };
+    // Against the back wall the shoulder camera retracts to eye level.
+    const p = createMotor(1.6, 3.295);
+    rig.update(p, 0, first);
+    for (const crouched of [true, false]) {
+      p.crouched = crouched;
+      for (let i = 0; i < fps / 2; i++) {
+        const y = camera.position.y;
+        rig.update(p, 1 / fps, first);
+        const speed = (camera.position.y - y) * fps * (crouched ? -1 : 1);
+        assert.ok(speed >= 0 && speed < (crouched ? 6 : 8), `Vertical speed ${speed} at ${fps} Hz`);
+        if (crouched && i === fps / 10) {
+          const midDrop = camera.position.y;
+          assert.equal(rig.update(p, 0, { ...first, view: "third" }), 0);
+          assert.equal(camera.position.y, midDrop);
+        }
+      }
+      assert.ok(Math.abs(camera.position.y - (crouched ? -0.4 : 0.82)) < 1e-8);
+    }
+  }
+});
+
+test("turning beside the desk eases the arm in before a post crosses the view", () => {
+  const posts = legs.map(({ left, right, front, back }) =>
+    new Box3(new Vector3(left, -0.75, front), new Vector3(right, 0, back)).expandByScalar(0.065),
+  );
+  const arm = new Ray();
+  const hit = new Vector3();
+  for (const fps of [30, 60, 120]) {
+    for (const aspect of [16 / 9, 9 / 16]) {
+      const camera = new PerspectiveCamera(35, aspect);
+      const rig = createCameraRig(camera);
+      const p = createMotor(1.2, 0.5);
+      p.crouched = true;
+      const options = { view: "third", reduced: false };
+      rig.update(p, 0, options);
+      arm.origin.set(p.x, -0.4, p.z);
+      for (let i = 0; i < 2.8 * fps; i++) {
+        const previous = camera.position.clone();
+        p.yaw += 2.25 / fps;
+        rig.update(p, 1 / fps, options);
+        const speed = camera.position.distanceTo(previous) * fps;
+        assert.ok(speed < 13, `Camera moved at ${speed} m/s at ${fps} Hz`);
+        arm.direction.subVectors(camera.position, arm.origin).normalize();
+        const length = arm.origin.distanceTo(camera.position);
+        for (const post of posts) {
+          if (arm.intersectBox(post, hit)) assert.ok(arm.origin.distanceTo(hit) >= length - 1e-8);
+        }
+      }
+      assert.ok(camera.position.distanceTo(arm.origin) > 1, "returns to a clear shoulder view");
     }
   }
 });

@@ -123,7 +123,7 @@ function quakePartner(r: Run, mira: boolean) {
     z = mira ? -0.19 : 0.22;
   const t = r.elapsed - tremorStart - (mira ? 0 : 0.17);
   const dir = -s * 0.55;
-  if (t < 0) return look(actor(x, z, dir), r.motor.x, r.motor.z);
+  if (r.rehearsing || t < 0) return look(actor(x, z, dir), r.motor.x, r.motor.z);
   if (t < 0.72) {
     const a = actor(x, z, dir * (1 - ease(t / 0.72)), "brace");
     a.amount = t / 0.72;

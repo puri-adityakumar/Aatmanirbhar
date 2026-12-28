@@ -23,10 +23,11 @@ function setup(t, clips = {}, foley = {}) {
     setValueAtTime() {},
     linearRampToValueAtTime() {},
     exponentialRampToValueAtTime() {},
-    setTargetAtTime() {},
+    setTargetAtTime(value) { this.target = value; },
   });
   const node = () => ({
     connect(to) {
+      this.output = to;
       return to;
     },
     disconnect() {},
@@ -50,8 +51,9 @@ function setup(t, clips = {}, foley = {}) {
     constructor() {
       contexts.push(this);
     }
-    createBuffer() {
-      return { getChannelData: () => new Float32Array(10) };
+    createBuffer(channels, length, sampleRate) {
+      const data = new Float32Array(length);
+      return { sampleRate, getChannelData: () => data };
     }
     createGain = node;
     createStereoPanner = node;
@@ -159,6 +161,81 @@ test("missing effects keep procedural audio and discarded downloads stay silent"
   pending.resolve(new Response("late"));
   await flush();
   assert.ok(!starts.some((s) => s.buffer?.clip));
+});
+
+test("field ambience shares speech ducking, leaves the office and recedes outside", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { sound, starts, contexts } = setup(t, {}, { office: "/office.mp3" });
+  const requests = t.mock.method(globalThis, "fetch", async () => new Response("office"));
+  sound.unlock();
+  await flush();
+  const room = starts.find((s) => s.buffer?.clip).output.output;
+  const world = room.output;
+  assert.ok(room.gain.target > 0);
+  sound.scene("quake");
+  sound.setQuake(1);
+  const before = starts.length;
+  sound.scene("fire");
+  assert.equal(room.gain.target, 0);
+  const inside = starts.slice(before);
+  assert.ok(inside.length > 0);
+  assert.ok(inside.every((s) => s.loop && s.output.output.output === world));
+  const levels = inside.map((s) => s.output.output.gain.target);
+  sound.setPaused(true);
+  t.mock.timers.tick(5000);
+  sound.setPaused(false);
+  assert.equal(contexts[0].state, "running");
+  sound.setEffects(0);
+  assert.equal(world.output.gain.target, 0);
+  sound.setEffects(1);
+  assert.ok(inside.every((s) => !s.stopped));
+  sound.scene("fire-outside");
+  assert.ok(inside.some((s) => s.stopped));
+  assert.ok(inside.some((s, i) => !s.stopped && s.output.output.gain.target < levels[i]));
+  assert.equal(room.gain.target, 0);
+  t.mock.timers.tick(5000);
+  assert.equal(starts.length, before + inside.length, "no keyboard or quake timers");
+  sound.scene("flood");
+  assert.equal(room.gain.target, 0);
+  assert.ok(starts.length > before + inside.length);
+  sound.scene("review");
+  assert.ok(starts.slice(before).every((s) => s.stopped));
+  assert.equal(requests.mock.callCount(), 1, "only the original office recording");
+});
+
+test("field loops wait for audible playback and reuse bounded PCM across rapid switches", (t) => {
+  const { sound, starts } = setup(t);
+  sound.setEffects(0);
+  sound.unlock();
+  const before = starts.length;
+  sound.scene("fire");
+  sound.setPaused(true);
+  sound.setEffects(1);
+  sound.scene("flood");
+  sound.setVolume(0);
+  sound.setPaused(false);
+  assert.equal(starts.length, before);
+  sound.setVolume(1);
+  assert.ok(starts.length > before);
+  sound.scene("fire");
+  const fields = () => starts.slice(before);
+  const buffers = new Set(fields().map((s) => s.buffer));
+  let bytes = 0;
+  for (const buffer of buffers) {
+    const data = buffer.getChannelData(0);
+    bytes += data.byteLength;
+    assert.ok(data.every(Number.isFinite));
+    assert.ok(data.some((v) => Math.abs(v) > 0.001));
+    assert.ok(data.every((v) => Math.abs(v) < 0.2));
+  }
+  assert.ok(bytes < 2 * 1024 * 1024);
+  for (let i = 0; i < 30; i++) {
+    sound.scene(i % 2 ? "flood" : "fire");
+    assert.ok(fields().filter((s) => !s.stopped).length <= 5);
+  }
+  assert.ok(fields().every((s) => buffers.has(s.buffer)));
+  sound.dispose();
+  assert.ok(fields().every((s) => s.stopped));
 });
 
 test("no autoplay, one context, scene cues, pause and terminal disposal", (t) => {

@@ -50,7 +50,7 @@ function until(r, predicate, seconds, input) {
 const stage = (r, target, seconds, input) =>
   until(r, (run) => run.stage === target, seconds, input);
 
-function finish(r) {
+function finish(r, passed = true) {
   assert.equal(r.stage, "handover");
   assert.equal(motionControls(r), false);
   assert.equal(r.passed, false);
@@ -65,7 +65,7 @@ function finish(r) {
     if (r.story === "arrest") assert.equal(medicAt(r).amount, arunAt(r).compression);
   }
   stage(r, "done", 5);
-  assert.equal(r.passed, true);
+  assert.equal(r.passed, passed);
   const result = structuredClone(r);
   step(r, { use: true, press: true, signal: true, call: true, forward: 1 });
   assert.deepEqual(r, result);
@@ -476,7 +476,8 @@ test("late approach | AED on site before the check never bypasses recognition or
   step(r, { signal: true });
   stage(r, "resume", 4);
   tapUntil(r, "handover", 8);
-  finish(r);
+  finish(r, false);
+  assert.equal(timeOf(r,"place"), undefined);
 });
 
 test("hand aim can be corrected and imperfect taps count without rewarding bounce or long pauses", () => {

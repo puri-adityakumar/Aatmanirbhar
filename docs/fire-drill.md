@@ -1,0 +1,25 @@
+# Apartment fire drill
+
+## Safety research
+
+The fictional fire starts in the kitchen of flat 101 at Lotus Court, Bengaluru. The alarm is already sounding. Smoke hangs above the living room, but the front door is cool and the hall and stairs beyond it are clear. This building’s plan calls for evacuation.
+
+- India’s [Directorate General of Fire Services](https://dgfscdhg.gov.in/survival-guide-case-fire) informed the low crawl, door check with the back of the hand, and immediate departure without belongings. The hot kitchen door stays shut.
+- [Delhi Fire Service](https://dfs.delhi.gov.in/dfs/general-information) informed the closing doors, use of stairs, walking pace and outdoor assembly point.
+- The [US Fire Administration’s apartment guide](https://www.usfa.fema.gov/downloads/fief/apartment_fire_safety.pdf) distinguishes a clear escape route from being trapped. If heat or smoke blocks escape, keep the door closed, keep smoke out, call for help, give your location and signal from a window. Follow the building plan and emergency responders. This drill models only the clear route.
+- The [Ministry of Home Affairs](https://www.mha.gov.in/MHA1/Par2017/pdfs/par2023-pdfs/RS20122023/192.pdf#page=2) confirms that India’s 112 service includes fire response. Reporting the fire and address from outside is simulated locally. No dialler opens and no call is placed.
+
+## Implementation
+
+Movement takes the player past the lift, right through push doors, down two flights and into a courtyard. A neighbour gestures near the green meeting sign. Players can report as soon as they are outside and keep moving. Completion requires both reporting and reaching the meeting area. No one has to fight the fire, wait for a neighbour or re-enter.
+
+Practice warns and allows recovery. Simulation ends on prolonged upright smoke exposure, trying the hot door, pressing the lift button or attempting to return. The review records timed actions. The smoke threshold is a gameplay rule. It cannot estimate survivable exposure.
+
+The pure drill and shared floor plan drive a separate Three.js scene. Instancing, procedural textures, a cached sun shadow and the existing character rigs keep assets local. Signs use pictograms. Menu, action, feedback and review text cover all nine languages.
+
+## Playtest
+
+- TypeScript passed against the shared field contract. All 195 Node tests passed, including nine fire tests covering both modes, input at 60 and 120 Hz, door and call restrictions, early and late turns, hazards, recovery and locale completeness.
+- A temporary Vite harness exercised the module in Chromium with keyboard input at 1152 × 648 in first person and emulated touch at 844 × 390 in third person. Both routes reached a passing review state without browser errors. Camera checks led to fixes for missing walls when looking back, door clearance, stair lighting, floor arrows and alignment at the turn.
+- To replay, tap **C**, hold **W** to the front door and tap **E**. Walk into the hall, turn right, follow the green arrows and tap **E** at the push bars. Walk down and outside. Tap **F** and approach the green meeting sign.
+- The harness used its own input bindings. Shared menu, HUD, audio, device performance and physical touchscreen behaviour need integrated checks. Script coverage cannot assess translation quality. Have fluent speakers and a fire safety professional review the drill before formal training use.

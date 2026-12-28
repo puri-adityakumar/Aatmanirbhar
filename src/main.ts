@@ -476,7 +476,9 @@ function finish(passed: boolean) {
   page.querySelector("h1")?.focus({ preventScroll: true });
 }
 function home() {
-  if (lesson?.origin === "first") {
+  // Back at the rotation prompt cancels entry. Only choosing Scenarios
+  // from Pause explicitly skips the first visit.
+  if (lesson?.origin === "first" && rotation.hidden) {
     p.introduced = true;
     savePreferences(p);
   }
@@ -617,7 +619,7 @@ app.addEventListener("click", (e) => {
       beginLesson(action === "example", action === "example" && p.introduced);
       break;
     case "try-example":
-      launch("practice");
+      launch();
       break;
     case "demo":
     case "try":

@@ -24,12 +24,12 @@ The [office game](https://puri-adityakumar.github.io/Aatmanirbhar/) includes thr
 
 The [five-scenario preview](https://puri-adityakumar.github.io/Aatmanirbhar/preview/) adds two drills under separate review.
 
-- [Apartment fire](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=fire) · Evacuate a flat through the stairwell and meet your neighbours outside.
-- [Monsoon street flood](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=flood) · Find the dry route from a market to a school shelter.
+- [Apartment fire](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=fire) · Evacuate a flat through the stairwell and meet your neighbours outside. [PR #1](https://github.com/puri-adityakumar/Aatmanirbhar/pull/1)
+- [Monsoon street flood](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=flood) · Find the dry route from a market to a school shelter. [PR #2](https://github.com/puri-adityakumar/Aatmanirbhar/pull/2)
 
 **Practice** offers coaching, visual cues and a beat for CPR. **Simulation** leaves decisions to you. Coworkers and the AED still speak. Each run ends with feedback and a timeline.
 
-Use **Show me** beside **Play** for an example of the selected scenario. During a drill, **Pause → How to play** opens the controls, a replayable demo and movement practice. Your run stays paused. The office drills also have short videos in **How to play** and the review.
+**Show me** demonstrates the selected scenario. **Try it** starts the mode you picked. During a drill, **Pause → How to play** opens the controls, a replayable demo and movement practice. Your run stays paused. The office drills also have short videos in **How to play** and the review.
 
 This game simulates emergency calls and compresses time. It cannot measure real CPR technique or certify skills. In a real emergency in India, call [112](https://112.gov.in/) and follow the operator’s instructions. See [safety scope and sources](docs/safety-review.md).
 

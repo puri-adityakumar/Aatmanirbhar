@@ -15,6 +15,10 @@ export const stairs = {
   rise: 0.16,
   landing: 1.2,
 };
+// Keep the moving camera obstruction and the folding metal gate aligned.
+export function gateScale(openness: number) {
+  return 1 - 0.956 * openness * openness * (3 - 2 * openness);
+}
 const flight = stairs.count * stairs.run;
 export const top = stairs.foot - 2 * flight - stairs.landing;
 export const terrace = stairs.count * stairs.rise * 2;
@@ -130,7 +134,10 @@ function move(s: Flood, dx: number, dz: number): Hazard | undefined {
   const lower = stairs.gate + 0.32;
   const upper = top - 0.32;
   const left = s.z < lower ? 2.05 : -4.72;
-  const right = s.z <= upper ? 9.26 : 5.32;
+  // Leave shoulder room for the grille folded against the right post.
+  // Narrow the approach gradually so the player can keep moving forward.
+  const nearGate = Math.max(0, 1 - Math.abs(s.z - stairs.gate) / 1.2);
+  const right = s.z <= upper ? 9.26 : 5.32 - nearGate * 0.24;
   s.x = clamp(s.x + dx, left, right);
   let front = -12.45,
     back = 9.75;

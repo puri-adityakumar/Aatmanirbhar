@@ -1,6 +1,6 @@
 import * as T from "three";
 import { fittings, seeded } from "../../environment/build.js";
-import { stairs, terrace, top } from "./drill.ts";
+import { gateScale, stairs, terrace, top } from "./drill.ts";
 import { signs } from "./signs.ts";
 import type { Language } from "../../languages.ts";
 
@@ -187,6 +187,6 @@ export function school(scene: T.Scene, stone: T.Material, kit: Kit) {
   grille.finish();
   return (language: Language, opening: number) => {
     updateSigns(language);
-    gate.scale.x = 1 - 0.956 * T.MathUtils.smoothstep(opening, 0, 1);
+    gate.scale.x = gateScale(opening);
   };
 }

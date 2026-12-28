@@ -22,6 +22,7 @@ Practice stops the player on dry ground and allows a change of route. Simulation
 ## Playtest
 
 - Run `node --test tests/flood.test.mjs`. The tests cover the two modes at 60 and 120 steps per second, both hazards, sustained input, gate and rail collisions, 21 approaches, backtracking, nine languages, the example route, the volunteer’s reply and localized replay of an outcome.
+- Turning at the left school gatepost exposed a 2.37 m jump in the third-person camera in a single 60 Hz frame. Checking clearance as the camera approaches a corner reduced that turn to a maximum of 0.14 m per frame. The regression test covers both posts and the school at 30, 60 and 120 Hz.
 - For a repeatable route from spawn without turning, hold D for 2 seconds, W for 2, E for 0.6, W for 7.45 and E for 0.1. Wait 3 seconds for the reply. W alone or A alone for 2.7 seconds exercises a blocked route.
 - In an isolated Vite build, Playwright drove Chromium WebGL with keyboard input at 1120 × 672 and emulated touch at 844 × 390. The runs covered both views, Hindi and Bengali playthroughs, a failed Simulation attempt, Practice recovery, reduced motion and all nine sign sets. The first pass exposed duplicate direction signs and repetitive rain rings. A shelter pictogram replaced the second sign, the rings now vary, and the report requires a fresh interaction.
 - Five scene reloads with graphics and camera changes returned to the same renderer baseline after disposal. A separate test with a single standard material also left zero geometries and one shared texture.

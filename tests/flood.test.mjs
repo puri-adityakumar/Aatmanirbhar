@@ -1,3 +1,5 @@
+import { PerspectiveCamera } from "three";
+import { cameraRig } from "../src/scenarios/flood/camera.ts";
 import { example } from "../src/scenarios/flood/example.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -213,4 +215,52 @@ test("a volunteer’s localized reply can finish without an indefinite wait for 
   assert.equal(answer.speech, "message");
   for (let n = 0; n < 180; n++) spoken();
   assert.ok(read(s, "bn").result.passed);
+});
+
+test("a turn past the gate posts or school columns retracts the camera before a collision", () => {
+  for (const hz of [30, 60, 120]) {
+    for (const [x, z] of [
+      [1.3, 3.6],
+      [5.32, 3.6],
+      [2.3, 1.75],
+      [2.2, -10.3],
+    ]) {
+      const camera = new PerspectiveCamera(67, 16 / 9, 0.022, 60);
+      const frame = cameraRig(camera);
+      const s = { ...start("practice"), x, z, opened: true, gate: 1 };
+      frame(s, true, false, 0);
+      const previous = camera.position.clone();
+      for (let n = 1; n < 3.2 * hz; n++) {
+        s.yaw = (2.25 * n) / hz;
+        frame(s, true, false, 1 / hz);
+        const step = previous.distanceTo(camera.position);
+        assert.ok(
+          step < 10 / hz,
+          "camera jumped " + step + " m beside " + x + ", " + z + " at " + hz + " Hz",
+        );
+        previous.copy(camera.position);
+      }
+    }
+  }
+});
+
+test("both shoulders clear the open gate and the climb stays in third person", () => {
+  for (const x of [2.05, stairs.x, 5.32]) {
+    const s = { ...start("simulation"), x, opened: true, gate: 1 };
+    const camera = new PerspectiveCamera(67, 16 / 9, 0.022, 60);
+    const frame = cameraRig(camera);
+    frame(s, true, false, 0);
+    const previous = camera.position.clone();
+    const input = { ...idle(), forward: 1 };
+    for (let n = 0; n < 9 * 60; n++) {
+      advance(s, input, 1 / 60, () => {});
+      assert.ok(frame(s, true, false, 1 / 60), "avatar disappeared on the way up");
+      assert.ok(camera.position.distanceTo(previous) < 0.17);
+      if (Math.abs(s.z - stairs.gate) < 0.1) {
+        assert.ok(s.x >= 2.05 && s.x <= 5.12);
+      }
+      previous.copy(camera.position);
+    }
+    assert.ok(s.arrived);
+  }
 });

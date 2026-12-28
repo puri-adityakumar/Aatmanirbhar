@@ -1,4 +1,5 @@
 import * as T from "three";
+import { cameraClearance } from "../../field/camera.ts";
 import { createActor } from "../../cast/index.js";
 import type { FieldSession } from "../../field/types.ts";
 import { apartment } from "./apartment.ts";
@@ -71,9 +72,7 @@ export function cameraRig() {
       let available = ray.direction.length();
       ray.direction.normalize();
       function shorten(box: T.Box3) {
-        if (box.containsPoint(ray.origin)) available = 0;
-        else if (ray.intersectBox(box, hit))
-          available = Math.min(available, hit.distanceTo(ray.origin));
+        available = cameraClearance(ray, box, available, hit);
       }
       for (const box of bounds) shorten(box);
       // Start retracting as we approach each door, before its one-way
@@ -108,9 +107,8 @@ export function cameraRig() {
           ? available
           : Math.min(back + 3.6 * dt, T.MathUtils.damp(back, available, 9, dt));
       blend = T.MathUtils.smoothstep(back, 0.28, 1.24);
-      const distance = back * blend;
-      ray.at(distance, camera.position);
-      show = distance > 0.82 - 0.24 * stance;
+      ray.at(back, camera.position);
+      show = back > 0.82 - 0.24 * stance;
     } else back = undefined;
     camera.rotation.set(pitch + 0.087 * (1 - stance) - blend * 0.139, -s.yaw, 0, "YXZ");
     return show;

@@ -301,3 +301,27 @@ test("the lift has a collision surface and the call waits for a bounded reply", 
   assert.ok(read(ending.state, "bn").result.passed);
   assert.equal(ending.state.events.filter((e) => e.key === "met").length, 1);
 });
+
+test("third-person turns stay smooth beside furniture, the open door and the assembly sign", () => {
+  for (const hz of [30, 60, 120]) {
+    for (const around of [
+      { x: 0.6, z: 2.8, low: true },
+      { x: 0, z: 0.078, low: true, flatOpened: 0, elapsed: 1.4 },
+      { x: 26.52, z: hall, outdoors: true },
+      { x: 27.6, z: -2.3, outdoors: true },
+    ]) {
+      const s = { ...startDrill("practice"), ...around };
+      const { camera, pose } = cameraRig();
+      camera.aspect = 16 / 9;
+      for (let n = 0; n < hz; n++) pose(s, true, false, 1 / hz);
+      const previous = camera.position.clone();
+      for (let n = 1; n < 3 * hz; n++) {
+        s.yaw = (2.25 * n) / hz;
+        pose(s, true, false, 1 / hz);
+        const step = previous.distanceTo(camera.position);
+        assert.ok(step < 11 / hz, "camera jumped " + step + " m near " + s.x + ", " + s.z);
+        previous.copy(camera.position);
+      }
+    }
+  }
+});

@@ -1,7 +1,10 @@
+import { cameraRig, swing } from "../src/scenarios/fire/view.ts";
+import { example } from "../src/scenarios/fire/example.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { advance, read, startDrill } from "../src/scenarios/fire/drill.ts";
 import {
+  aperture,
   floorAt,
   hall,
   firstStep,
@@ -79,7 +82,12 @@ test("a right turn and forward motion also work, including reporting at the meet
   const courtyard = game.press(w, 4.2);
   assert.equal(courtyard.result, undefined);
   assert.equal(courtyard.direction, undefined);
-  assert.equal(game.press({ call: true }).result.passed, true);
+  const call = game.press({ call: true });
+  assert.equal(call.result, undefined);
+  assert.equal(call.speech, "connected");
+  assert.equal(call.message, text.en.reported);
+  assert.equal(game.press(w, 1.4).result, undefined);
+  assert.equal(game.press({}, 1.6).result.passed, true);
 });
 
 test("standing in smoke, the hot kitchen door, lift and turning back have recoverable practice consequences", () => {
@@ -211,4 +219,69 @@ test("an immediate side step just beyond the jamb also clears the flat", () => {
   assert.equal(game.press(d, 1.3).stage, "hall");
   assert.equal(game.state.low, false);
   assert.equal(game.press(d, 3.4).actions.use, text.en.push);
+});
+
+test("Show me completes the safe fire route at different frame rates using regular inputs", () => {
+  for (const hz of [60, 90, 120, 144, 165]) {
+    const run = startDrill("practice");
+    const cues = [];
+    let at = 0;
+    for (let frame = 0; at < 36 && !read(run, "en").result; frame++) {
+      const dt = Math.min(1 / 60, (frame % 7 === 0 ? 0.56 : 1) / hz);
+      advance(run, example(at, dt), dt, (cue) => cues.push(cue));
+      at += dt;
+    }
+    const state = read(run, "en");
+    assert.ok(state.result?.passed, hz + " Hz, stopped at " + state.stage);
+    assert.ok(!cues.includes("warning"), "the demo cannot use an unsafe shortcut");
+  }
+});
+
+test("the front door clears both cameras and the third-person player stays in frame", () => {
+  for (const hz of [30, 60, 120]) {
+    for (const third of [false, true]) {
+      const rig = cameraRig();
+      rig.camera.aspect = 16 / 9;
+      const state = startDrill("practice");
+      let last;
+      for (let f = 0; f < hz * 35 && !state.done; f++) {
+        const substeps = Math.max(1, 60 / hz),
+          dt = 1 / hz / substeps;
+        for (let k = 0; k < substeps; k++) advance(state, example(f / hz + k * dt, dt), dt, () => {});
+        const visible = rig.pose(state, third, false, 1 / hz);
+        const point = rig.camera.position;
+        assert.equal(visible, third, "unexpected change of view at " + f / hz);
+        if (last) assert.ok(point.distanceTo(last) < 7 / hz, "camera jumped at " + f / hz);
+        last = point.clone();
+        const angle = (swing(state.elapsed, state.flatOpened, state.flatClosing, 0.27) * Math.PI) / 2;
+        const x = point.x + aperture;
+        const across = x * Math.cos(angle) - point.z * Math.sin(angle);
+        const normal = x * Math.sin(angle) + point.z * Math.cos(angle);
+        const clearance = Math.hypot(normal, Math.max(0, -across, across - 2 * aperture));
+        assert.ok(clearance > 0.1, "door crossed the near plane at " + f / hz);
+      }
+      assert.equal(state.done, true);
+    }
+  }
+});
+
+test("the lift has a collision surface and the call waits for a bounded reply", () => {
+  const game = play();
+  toHall(game);
+  game.press(w, 2);
+  for (let j = 0; j < 36; j++) {
+    game.press(d);
+    assert.ok(game.state.z > -4.06);
+  }
+  const ending = play();
+  toHall(ending);
+  toCourt(ending);
+  ending.press(d, 4.2);
+  ending.press({ call: true });
+  for (let i = 0; i < 210; i++) advance(ending.state, idle(), 1 / 60, () => {}, true);
+  assert.equal(ending.state.done, false);
+  assert.equal(read(ending.state, "bn").message, text.bn.reported);
+  for (let i = 0; i < 125; i++) advance(ending.state, idle(), 1 / 60, () => {}, true);
+  assert.ok(read(ending.state, "bn").result.passed);
+  assert.equal(ending.state.events.filter((e) => e.key === "met").length, 1);
 });

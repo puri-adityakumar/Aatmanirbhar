@@ -27,7 +27,9 @@ export const walls: Bounds[] = [
   [-4, 4, 7.6, 8],
   [-4, -aperture, -0.08, 0.08],
   [aperture, 7, -0.08, 0.08],
-  [-4, 7, -5, -4.4],
+  // Include the lift surround, flat doors and mailboxes on the north
+  // wall. A single smooth boundary also lets players slide along it.
+  [-4, 7, -5, -4.06],
   // Recesses and handrails leading into the protected stair.
   [6.9, 17, -5, hall - stairWidth],
   [6.9, 17, hall + stairWidth, 0.1],

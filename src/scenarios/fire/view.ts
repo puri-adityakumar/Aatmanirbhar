@@ -9,11 +9,14 @@ import {
   type Bounds,
   drop,
   firstStep,
+  flatGate,
   floorAt,
   hall,
   meeting,
   outside,
+  returnGate,
   stairDoor,
+  stairGate,
   walls,
 } from "./plan.ts";
 
@@ -25,18 +28,21 @@ function solid([left, right, front, back, top]: Bounds) {
   ).expandByScalar(0.14);
 }
 
-function cameraRig() {
+export function cameraRig() {
   const camera = new T.PerspectiveCamera(68, 1, 0.018, 66);
   const bounds = walls.map(solid);
   const ray = new T.Ray(),
     hit = new T.Vector3();
   const blockers = new Map<Bounds, T.Box3>();
-  let eye = 1.56,
-    back = 0;
+  let eye = 1.56;
+  let back: number | undefined;
   function pose(s: Drill, third: boolean, reduced: boolean, dt: number) {
     const low = s.low;
     const desired = low ? 0.56 : 1.56;
-    eye = reduced ? desired : T.MathUtils.damp(eye, desired, 18, dt);
+    eye +=
+      Math.sign(desired - eye) *
+      Math.min(4.3 * dt, Math.abs(desired - eye) * -Math.expm1((reduced ? -12 : -9) * dt));
+    const stance = eye - 0.56;
     const height = floorAt(s.x);
     const down =
       T.MathUtils.smoothstep(s.x, firstStep - 1.8, firstStep + 0.8) *
@@ -46,12 +52,20 @@ function cameraRig() {
     // Follow the direction of the flight while looking along the stairs.
     const pitch = s.pitch - down * sin * 0.27;
     camera.position.set(s.x, height + eye, s.z);
-    let show = false;
+    let show = false,
+      blend = 0;
     if (third) {
-      const length = low ? 1.68 : 2.18;
-      const offset = 0.44 * Math.min(1, camera.aspect);
+      const length = 1.68 + 0.5 * stance;
+      // Carry the shoulder away from the front-door hinge while the leaf
+      // swings shut. Restore the wide shot gradually through the turn.
+      const crossing =
+        s.flatOpened < 0
+          ? 0
+          : (1 - T.MathUtils.smoothstep(s.z, -0.75, 0.76)) *
+            (s.flatClosing < 0 ? 1 : 1 - T.MathUtils.smoothstep(s.elapsed - s.flatClosing, 0.52, 1.18));
+      const offset = (0.44 + crossing * 0.56) * Math.min(1, camera.aspect);
       const arm = length * Math.cos(pitch);
-      const rise = (low ? 0.37 : 0.24) - length * Math.sin(pitch);
+      const rise = 0.37 - 0.13 * stance - length * Math.sin(pitch);
       ray.origin.copy(camera.position);
       ray.direction.set(offset * cos - arm * sin, rise, offset * sin + arm * cos);
       let available = ray.direction.length();
@@ -62,7 +76,19 @@ function cameraRig() {
           available = Math.min(available, hit.distanceTo(ray.origin));
       }
       for (const box of bounds) shorten(box);
+      // Start retracting as we approach each door, before its one-way
+      // collision plane comes back. The courtyard has no solid door.
+      if (crossing > 0) available = Math.min(available, 1.01 + 1.34 * (1 - crossing));
+      if (s.stairsOpened >= 0 && (s.stairClosing < 0 || s.elapsed - s.stairClosing < 0.6)) {
+        available = Math.min(
+          available,
+          1.16 + 1.16 * T.MathUtils.smoothstep(stairDoor - s.x, -0.8, 0.76),
+        );
+      }
       for (const gate of gates(s)) {
+        if (gate === returnGate) continue;
+        if (gate === flatGate && s.hallEntered >= 0 && s.flatClosing < 0) continue;
+        if (gate === stairGate && s.stairsEntered >= 0 && s.stairClosing < 0) continue;
         if (!blockers.has(gate)) blockers.set(gate, solid(gate));
         shorten(blockers.get(gate)!);
       }
@@ -74,17 +100,29 @@ function cameraRig() {
           break;
         }
       }
-      back = reduced || back > available ? available : T.MathUtils.damp(back, available, 9, dt);
-      const distance = back * T.MathUtils.smoothstep(back, 0.45, 0.91);
-      if (distance > (low ? 0.82 : 0.58)) {
-        ray.at(distance, camera.position);
-        show = true;
-      }
-    } else back = 0;
-    camera.rotation.set(pitch + (low ? 0.087 : 0) - (show ? 0.139 : 0), -s.yaw, 0, "YXZ");
+      // Resolve obstructions immediately but unfold the camera arm at a
+      // bounded speed. The eye converges smoothly even when the avatar
+      // would be closer than the near plane and needs to be hidden.
+      back =
+        back === undefined || available < back
+          ? available
+          : Math.min(back + 3.6 * dt, T.MathUtils.damp(back, available, 9, dt));
+      blend = T.MathUtils.smoothstep(back, 0.28, 1.24);
+      const distance = back * blend;
+      ray.at(distance, camera.position);
+      show = distance > 0.82 - 0.24 * stance;
+    } else back = undefined;
+    camera.rotation.set(pitch + 0.087 * (1 - stance) - blend * 0.139, -s.yaw, 0, "YXZ");
     return show;
   }
   return { camera, pose };
+}
+
+export function swing(now: number, opened: number, passed: number, delay = 0) {
+  if (opened < 0) return 0;
+  return passed < 0
+    ? T.MathUtils.smoothstep(now - opened, delay, 0.62)
+    : 1 - T.MathUtils.smoothstep(now - passed, 0, 0.56);
 }
 
 function release(scene: T.Scene) {
@@ -107,10 +145,7 @@ function release(scene: T.Scene) {
   scene.clear();
 }
 
-export function view(
-  renderer: T.WebGLRenderer,
-  state: Drill,
-): Pick<FieldSession, "draw" | "dispose"> {
+export function view(renderer: T.WebGLRenderer, state: Drill): Pick<FieldSession, "draw" | "dispose"> {
   const scene = new T.Scene();
   const rig = cameraRig(),
     camera = rig.camera;
@@ -155,12 +190,6 @@ export function view(
       object.castShadow = false;
     });
   let first = true;
-  function swing(opened: number, passed: number) {
-    if (opened < 0) return 0;
-    return passed < 0
-      ? T.MathUtils.smoothstep(state.elapsed - opened, 0, 0.62)
-      : 1 - T.MathUtils.smoothstep(state.elapsed - passed, 0, 0.56);
-  }
 
   return {
     draw(prefs, dt, menu, time) {
@@ -171,6 +200,9 @@ export function view(
       const s = state;
       const at = menu ? 0 : s.x;
       const visualTime = prefs.reduced ? 0 : menu ? time : s.elapsed;
+      const checking = s.flatOpened >= 0 && s.elapsed - s.flatOpened < 0.31;
+      const pushing = s.stairsOpened >= 0 && s.elapsed - s.stairsOpened < 0.45;
+      const calling = s.reported && s.note === "reported" && s.elapsed < s.noteUntil;
       if (menu) {
         camera.position.set(1.38, 1.48, 5.18);
         camera.lookAt(-1.21, 1.1, 0.34);
@@ -181,7 +213,15 @@ export function view(
           player.root.position.set(s.x, floorAt(s.x), s.z);
           player.root.rotation.y = s.facing;
           player.update({
-            pose: s.low ? "crawl" : s.speed > 0.04 ? "walk" : "idle",
+            pose: calling
+              ? "phone"
+              : s.low
+                ? "crawl"
+                : pushing
+                  ? "point"
+                  : s.speed > 0.04
+                    ? "walk"
+                    : "idle",
             phase: s.phase,
             speed: s.speed,
             dt,
@@ -190,9 +230,10 @@ export function view(
           });
         }
       }
-      door.rotation.y = (swing(s.flatOpened, s.hallEntered) * Math.PI) / 2;
+      door.rotation.y = (swing(s.elapsed, s.flatOpened, s.flatClosing, 0.27) * Math.PI) / 2;
       leaves.forEach((leaf, i) => {
-        leaf.rotation.y = ((i ? -1 : 1) * swing(s.stairsOpened, s.stairsEntered) * Math.PI) / 2;
+        leaf.rotation.y =
+          ((i ? -1 : 1) * swing(s.elapsed, s.stairsOpened, s.stairClosing) * Math.PI) / 2;
       });
       animate(visualTime);
       // The stairwell takes over the lobby's fill light beyond the closed doors.
@@ -223,6 +264,22 @@ export function view(
       if (first) renderer.shadowMap.needsUpdate = true;
       renderer.render(scene, camera);
       first = false;
+      if (!menu && prefs.view === "first")
+        return {
+          pose: checking
+            ? "testDoor"
+            : pushing
+              ? "reach"
+              : calling
+                ? "phone"
+                : s.low
+                  ? "crawl"
+                  : s.speed > 0.08
+                    ? "walk"
+                    : "idle",
+          phase: s.phase,
+          fov: camera.fov,
+        };
     },
     dispose() {
       release(scene);

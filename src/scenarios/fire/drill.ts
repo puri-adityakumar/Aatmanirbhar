@@ -5,6 +5,7 @@ import type { Cue } from "../../sound/mixer.ts";
 import { text } from "./words.ts";
 import {
   type Bounds,
+  aperture,
   walls,
   flatGate,
   stairGate,
@@ -38,10 +39,14 @@ export function startDrill(mode: Mode) {
     used: false,
     flatOpened: -1,
     hallEntered: -1,
+    flatClosing: -1,
     stairsOpened: -1,
     stairsEntered: -1,
+    stairClosing: -1,
     outdoors: false,
     reported: false,
+    reportedAt: -1,
+    met: false,
     done: false,
     failed: null as Hazard | null,
     note: null as Note | null,
@@ -105,12 +110,7 @@ function getLow(s: Drill, cue: (id: Cue) => void) {
 // The host caps each step to 1/60 s, less than any wall thickness at this pace.
 function slide(s: Drill, box: Bounds, axis: "x" | "z", amount: number) {
   const [left, right, front, back] = box;
-  if (
-    s.x <= left - radius ||
-    s.x >= right + radius ||
-    s.z <= front - radius ||
-    s.z >= back + radius
-  )
+  if (s.x <= left - radius || s.x >= right + radius || s.z <= front - radius || s.z >= back + radius)
     return;
   if (axis === "x") s.x = amount > 0 ? left - radius : right + radius;
   else s.z = amount > 0 ? front - radius : back + radius;
@@ -162,9 +162,20 @@ function move(s: Drill, input: Input, dt: number, cue: (id: Cue) => void) {
   }
 }
 
-export function advance(s: Drill, input: Input, dt: number, cue: (id: Cue) => void) {
+function confirm(s: Drill, speaking: boolean, cue: (id: Cue) => void) {
+  s.met = true;
+  s.speed = 0;
+  record(s, "met");
+  const age = s.elapsed - s.reportedAt;
+  if (age < 2.8 || (speaking && age < 5.5)) return;
+  s.done = true;
+  cue("complete");
+}
+
+export function advance(s: Drill, input: Input, dt: number, cue: (id: Cue) => void, speaking = false) {
   if (s.done || dt <= 0) return;
   s.elapsed += dt;
+  if (s.met) return confirm(s, speaking, cue);
   if (input.crouch && !s.low && s.hallEntered < 0) getLow(s, cue);
   if (input.use && !s.used) {
     const action = target(s);
@@ -201,6 +212,15 @@ export function advance(s: Drill, input: Input, dt: number, cue: (id: Cue) => vo
   if (s.hallEntered < 0 && pastDoor) {
     s.hallEntered = s.elapsed;
     s.low = false;
+  }
+  // The apartment leaf sweeps 1.6 m into the hall. Wait until the
+  // player is outside its arc, including an early turn along the wall.
+  if (
+    s.hallEntered >= 0 &&
+    s.flatClosing < 0 &&
+    Math.hypot(s.x + aperture, s.z) > 2 * aperture + radius + 0.06
+  ) {
+    s.flatClosing = s.elapsed;
     message(s, "closed");
     record(s, "closed");
     cue("tap");
@@ -210,21 +230,19 @@ export function advance(s: Drill, input: Input, dt: number, cue: (id: Cue) => vo
     record(s, "stairs");
     cue("tap");
   }
+  if (s.stairsEntered >= 0 && s.stairClosing < 0 && s.x > stairDoor + 1.62) s.stairClosing = s.elapsed;
   if (!s.outdoors && s.x > outside + radius) {
     s.outdoors = true;
     record(s, "out");
   }
   if (s.outdoors && input.call && !s.reported) {
     s.reported = true;
+    s.reportedAt = s.elapsed;
     message(s, "reported");
     record(s, "reported");
     cue("phone");
   }
-  if (atMeeting(s) && s.reported) {
-    record(s, "met");
-    s.done = true;
-    cue("complete");
-  }
+  if (atMeeting(s) && s.reported) confirm(s, speaking, cue);
 }
 
 function nextPoint(s: Drill): [number, number] {
@@ -265,13 +283,20 @@ export function read(s: Drill, language: Language): FieldFrame {
     hazardNearby ||
     (!!note && ["hot", "lift", "return", "smoke"].includes(note));
   const frame: FieldFrame = { stage, danger, actions, outside: s.outdoors };
-  if (action === "kitchen") frame.message = t.hot;
+  if (s.met && !s.done) frame.message = t.reported;
+  else if (action === "kitchen") frame.message = t.hot;
   else if (action === "button") frame.message = t.lift;
   else if (note) frame.message = t[note];
   else if (stage === "alarm") frame.message = t.alarm;
   else if (stage === "courtyard" && !s.reported) frame.message = t.address;
 
-  if (s.mode === "practice" && !s.done) {
+  // The opening voice is a practice hint. Do not give away the first
+  // decision in Simulation or speak over an immediate hazard.
+  if (note === "reported" || s.met) frame.speech = "connected";
+  else if (frame.danger && frame.message) frame.speech = "message";
+  else if (s.mode === "practice" && stage === "alarm") frame.speech = "drop";
+
+  if (s.mode === "practice" && !s.done && !s.met) {
     if (stage === "alarm") frame.objective = t.under;
     if (stage === "crawl") frame.objective = action === "front" ? t.check : t.toward;
     if (stage === "door") frame.objective = t.through;

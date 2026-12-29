@@ -1,0 +1,61 @@
+@font-face {
+  font-family: Manrope;
+  src: url("../assets/manrope-latin-wght-normal-DJf-PKTH.woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Space;
+  src: url("../assets/space-grotesk-latin-wght-normal-DricC6y7.woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-devanagari-devanagari-wght-normal-DLJbwLm2.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+A8E0-A8FF;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-bengali-bengali-wght-normal-ClmTIVcr.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0980-09FF;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-gujarati-gujarati-wght-normal-C1ZCR2dR.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0A80-0AFF;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-tamil-tamil-wght-normal-D1EP2TUl.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0B80-0BFF;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-telugu-telugu-wght-normal-TRb9oAe1.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0C00-0C7F;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-kannada-kannada-wght-normal-CdFj8rrf.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0C80-0CFF;
+}
+@font-face {
+  font-family: Indic;
+  src: url("../assets/noto-sans-malayalam-malayalam-wght-normal-qcynNhUc.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0D00-0D7F;
+}

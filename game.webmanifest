@@ -1,7 +1,7 @@
 {
   "name": "Aatmanirbhar · Emergency drills",
   "short_name": "Aatmanirbhar",
-  "description": "Learn emergency response in interactive 3D drills. Try the controls at your own pace and play in nine languages.",
+  "description": "Aatmanirbhar is a real-time 3D hazard simulator that lets people practise responding to disasters and medical emergencies in nine languages.",
   "display": "fullscreen",
   "orientation": "landscape",
   "start_url": "./",

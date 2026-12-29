@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081d1c">
+  <title>Aatmanirbhar · Narrated walkthrough</title>
+  <meta name="description" content="Explore five drills in Aatmanirbhar, a real-time 3D hazard simulator. Learn the controls, try a guided earthquake drill and hear how Sarvam gives the characters a voice.">
+  <link rel="canonical" href="https://puri-adityakumar.github.io/Aatmanirbhar/walkthrough/">
+  <meta property="og:url" content="https://puri-adityakumar.github.io/Aatmanirbhar/walkthrough/">
+  <meta property="og:type" content="video.other">
+  <meta property="og:title" content="Aatmanirbhar · Narrated walkthrough">
+  <meta property="og:description" content="Explore five drills in Aatmanirbhar, a real-time 3D hazard simulator. Learn the controls, try a guided earthquake drill and hear how Sarvam gives the characters a voice.">
+  <meta property="og:image" content="https://puri-adityakumar.github.io/Aatmanirbhar/walkthrough/cover.jpg">
+  <meta property="og:image:alt" content="The office begins shaking in the earthquake drill. What do you do first?">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../demo/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../demo/fonts.css">
+  <style>
+    * { box-sizing: border-box }
+    html { color-scheme: dark; background: #081d1c; color: #fffaf3; font: 500 1rem/1.55 Manrope, Indic, system-ui, sans-serif }
+    body { margin: auto; width: min(92%, 68rem); padding-bottom: 2rem }
+    header, .brand, .play, .heading, .info { display: flex; align-items: center; gap: .65rem }
+    header, .heading, .info { justify-content: space-between; flex-wrap: wrap }
+    header { padding: 1.25rem 0; border-bottom: 1px solid #32514f }
+    a { color: #afefe0; text-underline-offset: .2em }
+    a:focus-visible, button:focus-visible, summary:focus-visible, video:focus-visible { outline: 3px solid #ffbd82; outline-offset: 4px }
+    .brand, .play { text-decoration: none; font-weight: 800 }
+    .brand { color: inherit; font-size: 1.15rem; letter-spacing: -.04em }
+    .play { min-height: 44px; color: #102523; background: #ff7953; padding: .6rem 1.1rem; border-radius: .8rem }
+    .play:hover { background: #ff9979 }
+    .heading { margin: 1.35rem 0 1rem }
+    h1 { margin: 0; font: 700 clamp(1.7rem, 4vw, 2.35rem)/1.15 Space, system-ui, sans-serif; letter-spacing: -.045em }
+    .heading span, .info { font-size: .9rem; color: #b4ceca }
+    video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: contain; background: #020b0b; border-radius: .9rem }
+    video::cue { font-family: Manrope, Indic, system-ui, sans-serif }
+    .chapters { display: grid; grid-template-columns: repeat(3, 1fr); margin: .8rem 0 1rem; gap: .45rem }
+    .chapters[hidden] { display: none }
+    button { display: grid; grid-template-columns: auto 1fr; align-items: center; text-align: left; min-height: 48px; column-gap: 1rem; font: inherit; color: inherit; background: #102b29; border: 1px solid #294a46; border-radius: .7rem; padding: .75rem 1rem; cursor: pointer }
+    button[aria-current="true"] { border-color: #89e9cc; background: #153f38 }
+    button:hover { background: #1a3c38; border-color: #76bdab }
+    button time { grid-row: span 2; color: #97f1d5; font: 600 1.05rem Space, monospace; font-variant-numeric: tabular-nums }
+    button small { color: #c2d5d2 }
+    .info { padding: .25rem 0; border-bottom: 1px solid #32514f }
+    .info a, summary { padding: .7rem 0; display: inline-block }
+    details { margin-top: .5rem; color: #d7e6e4 }
+    summary { display: list-item; cursor: pointer; color: #fffaf3; font-weight: 750 }
+    p { max-width: 76ch; margin: .5rem 0 1rem }
+    @media (min-width: 46.01rem) and (max-height: 850px) { header { padding: .65rem 0 } .heading { margin: .7rem 0 } body { width: min(92%, max(48rem, calc((100svh - 155px) * 16 / 9)), 68rem) } }
+    @media (max-width: 46rem) {
+      header { padding: .9rem 0 }
+      .brand { font-size: 1rem; gap: .45rem }
+      .brand img { width: 28px; height: 28px }
+      .play { font-size: .875rem; padding: .55rem .8rem; gap: .4rem }
+      .heading { margin: 1rem 0; gap: .35rem }
+      .chapters { grid-template-columns: 1fr }
+      button { grid-template-columns: 3rem 1fr auto; column-gap: .5rem; padding: .7rem }
+      button time { grid-row: auto }
+      .info { gap: .1rem 1rem }
+    }
+    @media (max-width: 30rem) { button small { display: none } .heading {display: grid} }
+    @media (max-width: 21rem) {
+      .brand { font-size: .925rem }
+      .play svg { display: none }
+      .play { padding: .55rem }
+      button { font-size: .88rem; column-gap: .2rem }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../" class="brand"><img src="../demo/mark.svg" width="34" height="34" alt="">Aatmanirbhar</a>
+    <a href="../" class="play">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M2 1 13 7 2 13Z" fill="currentColor"/></svg>
+      Play now
+    </a>
+  </header>
+  <main>
+    <div class="heading">
+      <h1 id="title">How to play</h1>
+      <span id="description">1 min 35 sec &nbsp;·&nbsp; English narration &amp; captions</span>
+    </div>
+    <video controls playsinline preload="metadata" poster="cover.jpg" width="1920" height="1080"
+           aria-labelledby="title" aria-describedby="description">
+      <source src="Aatmanirbhar.mp4" type="video/mp4">
+      <track kind="captions" src="en.vtt" srclang="en" label="English" default>
+      <a href="Aatmanirbhar.mp4">Open the video</a>
+    </video>
+    <div role="group" aria-label="Play a chapter" class="chapters" hidden>
+      <button type="button" data-start="0"><time datetime="PT0S">0:00</time><strong>Getting started</strong><small>Controls</small></button>
+      <button type="button" data-start="29.295"><time datetime="PT29.295S">0:29</time><strong>Earthquake</strong><small>Practice</small></button>
+      <button type="button" data-start="46.94"><time datetime="PT46.94S">0:47</time><strong>Test yourself</strong><small>Simulation</small></button>
+      <button type="button" data-start="53.76"><time datetime="PT53.76S">0:54</time><strong>Nine languages</strong><small>Sarvam voices</small></button>
+      <button type="button" data-start="64.062"><time datetime="PT64.062S">1:04</time><strong>Medical drills</strong><small>Chest pain &amp; CPR</small></button>
+      <button type="button" data-start="84.04"><time datetime="PT84.04S">1:24</time><strong>Fire &amp; flood</strong><small>Two more drills</small></button>
+    </div>
+    <div class="info">
+      <a href="Aatmanirbhar.mp4">Open video in Full HD</a>
+      <a href="../demo/">Watch guided drills with captions in 9 languages</a>
+    </div>
+    <details>
+      <summary>Read the transcript</summary>
+      <p><strong>0:00</strong> &nbsp;The office starts shaking. What do you do first? Aatmanirbhar lets you practise that decision in a real-time 3D simulator. Choose one of nine languages, then press Play for an untimed lesson. Drag to look around. Move with the W, A, S and D keys. On a phone, swipe to look and steer with your left thumb. Tap Show me to watch. Then tap Try it to take control.</p>
+      <p><strong>0:29</strong> &nbsp;Let’s try the earthquake drill in Practice. Follow the prompts. Press C to get low, crawl under the desk, then hold E to grip the leg. When the shaking stops, press G to check on your team. Open the debrief to see when you took cover.</p>
+      <p><strong>0:47</strong> &nbsp;Try the same room in Simulation. The coaching disappears, and waiting too long can cost you the drill.</p>
+      <p><strong>0:54</strong> &nbsp;Sarvam Text-to-Speech brings four voices to the game in nine languages. Here’s Mira in Hindi. [Mira, in Hindi] Get under the desk. Cover your head and neck.</p>
+      <p><strong>1:04</strong> &nbsp;Here, Arun has chest pain. He’s still talking. I call for help and stay with him. In the cardiac arrest drill, he collapses. I check for a response and normal breathing. He’s only gasping, so I signal Mira for help. Then I practise CPR and follow the AED prompts.</p>
+      <p><strong>1:24</strong> &nbsp;You can also escape an apartment fire or find a dry route through a monsoon flood. Scan the code to try your first drill.</p>
+    </details>
+  </main>
+  <script>
+    const video = document.querySelector('video');
+    const chapters = document.querySelector('.chapters');
+    const buttons = [...chapters.querySelectorAll('button')];
+    let active;
+    video.addEventListener('timeupdate', () => {
+      const current = buttons.filter(b => Number(b.dataset.start) <= video.currentTime).pop();
+      if (current === active) return;
+      if (active) active.removeAttribute('aria-current');
+      if (current) current.setAttribute('aria-current', 'true');
+      active = current;
+    });
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        video.currentTime = Number(button.dataset.start);
+        video.focus({ preventScroll: true });
+        video.scrollIntoView({ block: 'nearest' });
+        video.play().catch(() => video.focus());
+      });
+    }
+    chapters.hidden = false;
+  </script>
+</body>
+</html>

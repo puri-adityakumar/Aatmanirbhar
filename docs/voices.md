@@ -1,6 +1,8 @@
 # Sarvam voice production
 
-Each of the nine languages has 36 scripted cues across four roles. The 324 recordings total just over 17 minutes. We generated the speech with [Sarvam text-to-speech](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) during development. Gameplay uses the bundled MP3s. A player can finish all three scenarios offline.
+We used [Sarvam text-to-speech](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) during development to record the four roles in the three office drills. Each of the nine languages has 36 scripted cues. The 324 bundled MP3s total just over 17 minutes.
+
+The [fire drill](fire-drill.md) reuses two of those cues. An installed device voice can read additional warnings and the [flood](flood-drill.md) volunteer’s reply. These messages stay visible even without audio. The [standalone build](../README.md#run-locally) lets you finish all five drills offline.
 
 [Dialogue](../src/dialogue.json) assigns each line an actor and caption. [Narration](../src/game/narration.ts) uses the [clip lengths](../src/voice-duration.json) to queue replies. Urgent instructions take priority and queued hints expire when their action is complete. The audio engine positions the two coworkers relative to the player.
 

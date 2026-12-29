@@ -1,94 +1,79 @@
-# <img src="src/mark.svg" width="36" height="36" alt="" align="absmiddle"> Aatmanirbhar &nbsp; × &nbsp; <picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/sarvam-white.svg"><img src="docs/media/sarvam-black.svg" alt="Sarvam" width="152" height="24"></picture>
+[![Aatmanirbhar · Real-time 3D hazard simulator · Sarvam Year-End Hackathon, Learning track](docs/media/banner.svg)](https://puri-adityakumar.github.io/Aatmanirbhar/)
 
-**[Play Aatmanirbhar](https://puri-adityakumar.github.io/Aatmanirbhar/)** · [हिन्दी](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=hi) · [বাংলা](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=bn) · [Five-scenario preview](https://puri-adityakumar.github.io/Aatmanirbhar/preview/)
+Aatmanirbhar is a real-time 3D hazard simulator that lets people practise responding to disasters and medical emergencies in nine languages.
 
-An independent entry in the **Learning** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon). *Aatmanirbhar* (आत्मनिर्भर) means self-reliant.
+**[Play Aatmanirbhar](https://puri-adityakumar.github.io/Aatmanirbhar/)** · [Walkthrough (1:09)](https://puri-adityakumar.github.io/Aatmanirbhar/demo/) · [Project brief (PDF)](docs/Aatmanirbhar-brief.pdf)
 
-A first-person or third-person emergency game for phones and desktops. Crawl under a desk, ask Mira for help or keep a steady beat through CPR. What you do in the room determines how the scene unfolds.
+Independent entry in the **Learning** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
-**Menus, captions and office dialogue** in English · हिन्दी · বাংলা · मराठी · ગુજરાતી · தமிழ் · తెలుగు · ಕನ್ನಡ · മലയാളം
+## Choose a drill
 
-![Arun and Mira in the Bengaluru office](docs/media/office.jpg)
-
-## Start playing
-
-Choose a language and press **Play** for an untimed walkthrough. Look around, get low, crawl to the desk and hold on. **Show me** demonstrates each step. **Try it** puts you back where you left off. Use **Choose a scenario** to go straight to the drills.
-
-The [office game](https://puri-adityakumar.github.io/Aatmanirbhar/) includes three scenarios.
-
-| Scenario | What you do |
+| Play | What you practise |
 | --- | --- |
-| The first tremor | Get low, crawl under a sturdy desk, hold on through the shaking and check on your coworkers. |
-| A tight chest | Arun is awake and speaking. Get help, stay with him as he rests and watch his breathing. |
-| Arun collapses | Check response and breathing, coordinate with Mira, place your hands and follow the defibrillator (AED) through handover. |
+| [Earthquake](https://puri-adityakumar.github.io/Aatmanirbhar/?scenario=quake) | Crawl under a desk, hold on and check on your coworkers. |
+| [Chest pain](https://puri-adityakumar.github.io/Aatmanirbhar/?scenario=pain) | Get help for Arun, stay with him and watch his breathing. |
+| [Cardiac arrest](https://puri-adityakumar.github.io/Aatmanirbhar/?scenario=arrest) | Ask Mira for help, practise CPR and follow the defibrillator (AED) prompts. |
+| [Apartment fire](https://puri-adityakumar.github.io/Aatmanirbhar/?scenario=fire) | Check the door, take the clear stairs and report the fire from outside. |
+| [Monsoon flood](https://puri-adityakumar.github.io/Aatmanirbhar/?scenario=flood) | Find a dry route to the school shelter and alert the volunteer. |
 
-The [five-scenario preview](https://puri-adityakumar.github.io/Aatmanirbhar/preview/) adds two drills under separate review.
+<a href="docs/media/office.jpg"><img src="docs/media/office.jpg" width="32%" alt="Arun and Mira in the Bengaluru office"></a>
+<a href="docs/media/apartment-fire.jpg"><img src="docs/media/apartment-fire.jpg" width="32%" alt="Crawling below the smoke with Hindi prompts"></a>
+<a href="docs/media/monsoon-street.jpg"><img src="docs/media/monsoon-street.jpg" width="32%" alt="The flooded street and school shelter with Bengali signs"></a>
 
-- [Apartment fire](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=fire) · Evacuate a flat through the stairwell and meet your neighbours outside. [PR #1](https://github.com/puri-adityakumar/Aatmanirbhar/pull/1)
-- [Monsoon street flood](https://puri-adityakumar.github.io/Aatmanirbhar/preview/?scenario=flood) · Find the dry route from a market to a school shelter. [PR #2](https://github.com/puri-adityakumar/Aatmanirbhar/pull/2)
+### Choose a language
 
-**Practice** offers coaching, visual cues and a beat for CPR. **Simulation** leaves decisions to you. Coworkers and the AED still speak. Each run ends with feedback and a timeline.
+Your selection changes the menus, instructions, captions and spoken office dialogue.
 
-**Show me** demonstrates the selected scenario. **Try it** starts the mode you picked. During a drill, **Pause → How to play** opens the controls, a replayable demo and movement practice. Your run stays paused. The office drills also have short videos in **How to play** and the review.
+[English](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=en) · [हिन्दी](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=hi) · [বাংলা](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=bn) · [मराठी](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=mr) · [ગુજરાતી](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=gu) · [தமிழ்](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=ta) · [తెలుగు](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=te) · [ಕನ್ನಡ](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=kn) · [മലയാളം](https://puri-adityakumar.github.io/Aatmanirbhar/?lang=ml)
 
-This game simulates emergency calls and compresses time. It cannot measure real CPR technique or certify skills. In a real emergency in India, call [112](https://112.gov.in/) and follow the operator’s instructions. See [safety scope and sources](docs/safety-review.md).
+### How to play
 
-## Controls
+- **First time?** Press **Play** on the welcome screen to learn the controls at your own pace. On any drill, choose **Show me** to watch a demo, then **Try it** to start your own run.
+- **Practice** gives you cues and a beat for CPR. **Simulation** leaves the decisions to you. Review your timeline after each attempt.
+- **Phone** · Turn sideways, move with your left thumb, swipe to look and tap the action buttons.
+- **Desktop** · Move with `WASD` and drag to look. Use `C` to get low, `E` to interact, `F` to simulate a call, `G` to signal a coworker and `Space` for compressions. Press `V` to switch between first and third person or `Esc` to pause.
 
-On a phone, press **Play** and turn the screen sideways. The game requests landscape fullscreen where supported. If rotation is locked, choose **Play sideways**. Move with your left thumb, swipe the scene to look and use the action buttons as they appear.
+**Pause → How to play** shows the controls for your drill. You can replay the demo without losing your place.
 
-| Desktop | Action |
-| --- | --- |
-| W A S D · Shift | Move · Run |
-| Drag · Double-click | Look around · Capture the mouse |
-| ← → · I K | Turn · Look up or down |
-| C · E | Get low · Interact or hold on |
-| F · G | Simulate a call · Signal a coworker |
-| Click or W A S D and E | Place hands |
-| Space · E | Compress · Follow the AED prompt |
-| V · Esc | Switch camera · Pause |
+> All calls are simulated. The drills compress time and cannot assess real CPR technique or certify skills. In an emergency in India, call [112](https://www.mha.gov.in/emergency-response-support-system-erss/) and follow the operator’s instructions.
+>
+> [Office safety notes](docs/safety-review.md) · [Fire evacuation](docs/fire-drill.md) · [Flood hazards](docs/flood-drill.md)
 
-In **Settings**, change the camera or reduce motion under **Display**. Under **Sound**, choose a language, test the voice, toggle captions and balance the effects. Under **Controls**, adjust or reset look sensitivity. Your preferences and progress stay on the device.
+## How it works
+
+- **Simulation** · [TypeScript rules](src/game/engine.ts) track your actions and build the review timeline. Three.js renders each scene in WebGL2, with custom shaders for [smoke](src/scenarios/fire/effects.ts) and [rain](src/scenarios/flood/weather.ts).
+- **[Sarvam AI](https://www.sarvam.ai/) text-to-speech** · We used the API during development to voice Mira, Arun, the coach and the AED. The three office drills share [nine language packs](docs/voices.md) with 36 cues each, for 324 bundled recordings.
+- **Playback** · The fire drill reuses two recordings. Selected fire and flood messages appear on screen and can use an installed device voice. You can play without an account or API key.
+
+[![How Sarvam voice production, the simulation and Three.js fit together](docs/media/architecture.svg)](docs/media/architecture.svg)
+
+[Architecture guide](docs/architecture.md) · [Editable Excalidraw diagram](docs/media/architecture.excalidraw) · [Design notes](docs/design-review.md)
 
 ## Run locally
 
-Use Node.js 22.18+ or 24 LTS and a WebGL2 browser.
+Use Node.js 22.18 or newer and a browser with WebGL2.
 
 ```sh
+git clone https://github.com/puri-adityakumar/Aatmanirbhar.git
+cd Aatmanirbhar
 npm ci
 npm run dev
 ```
 
-`npm run build` creates the static site in `dist/` with relative URLs for GitHub Pages. Run `npm run offline` afterwards to create `dist/Aatmanirbhar.html`. Open that single file to play without a connection.
+Open the local URL printed by Vite. In a second terminal in the project directory, run the tests and build both versions.
 
-<details>
-<summary>Run the tests</summary>
+```sh
+npm test
+npm run build
+npm run offline
+```
 
-Build both versions, then run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a local browser.
+The static site goes into `dist/`. Open `dist/Aatmanirbhar.html` directly to play all five drills offline with embedded media.
 
-| Command | Coverage |
-| --- | --- |
-| `npm test` | Movement, animation, game rules, dialogue, sound and contrast |
-| `npm run test:onboarding` | First visit, language changes, pause and grip recovery |
-| `npm run test:onboarding -- --touch --offline` | Portrait phone, sideways play and thumbstick controls |
-| `npm run test:demos` | Every installed scenario, illustrated actions and progress isolation |
-| `npm run test:browser` | All three office scenarios under a GitHub Pages project path |
-| `npm run test:browser -- --touch --offline` | Multi-touch controls and offline playback |
-| `npm run test:browser -- --lang=te --no-shock` | Telugu and the AED’s no-shock branch |
-| `npm run test:loading` | Slow startup and recovery after a failed download |
-| `npm run test:interface` | Menus, focus, audio settings and clips in the built game |
-| `npm run test:hud` | Lessons, calls, captions and touch targets across nine languages and ten screen layouts |
+For a browser check, run `npx playwright-core install chromium` and `npm run test:demos`. The [contributor guide](CONTRIBUTING.md) covers playthroughs, touch input and translations.
 
-The desktop and menu tests also accept `--webkit` or `--firefox`. Install the corresponding Playwright browser first. Use `--headed` if WebGL requires a display.
+## License and credits
 
-</details>
+The original code is available under the [MIT License](LICENSE). Third-party libraries, fonts, recordings, footage, other assets and logos retain their respective terms.
 
-## How it works
-
-Three.js, WebGL2 and custom shaders render the office and its animated cast. The [scenario rules](src/game/engine.ts) and [camera](src/motion/shot.js) run in the browser. No account, backend or API key is needed to play.
-
-**Powered by Sarvam** text-to-speech. Mira, Arun, the coach and the AED have 324 recorded lines across nine languages. Audio loads when needed and video only on request. The standalone build embeds the media.
-
-Each additional scenario supplies its own scene, actions, translations and demo through the [scenario catalog](src/field/catalog.ts). In the preview, the fire drill reuses two recorded cues. New alerts and the volunteer’s reply use an installed local voice when available. Their text is always visible.
-
-[Design notes](docs/design-review.md) · [Voice production](docs/voices.md) · [Footage and sound](docs/media-credits.md) · [Office materials](public/office/CREDITS.md) · [Licences](public/licenses/) · [Sarvam wordmark](https://www.sarvam.ai/brand-guidelines)
+[Three.js and fonts](public/licenses/) · [Voice recordings](docs/voices.md) · [Footage and sound](docs/media-credits.md) · [Office materials](public/office/CREDITS.md) · [Sarvam wordmark](https://www.sarvam.ai/brand-guidelines)

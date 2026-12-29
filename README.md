@@ -2,7 +2,7 @@
 
 Aatmanirbhar is a real-time 3D hazard simulator that lets people practise responding to disasters and medical emergencies in nine languages.
 
-**[Play Aatmanirbhar](https://puri-adityakumar.github.io/Aatmanirbhar/)** · [Walkthrough (1:09)](https://puri-adityakumar.github.io/Aatmanirbhar/demo/)
+**[Play Aatmanirbhar](https://puri-adityakumar.github.io/Aatmanirbhar/)** · [Walkthrough (1:09)](https://puri-adityakumar.github.io/Aatmanirbhar/demo/) · [Project brief (PDF)](docs/Aatmanirbhar-brief.pdf)
 
 Independent entry in the **Learning** track of the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon).
 
